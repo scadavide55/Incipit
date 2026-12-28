@@ -73,6 +73,7 @@ struct BottomBar: View {
 struct StatusLine: View {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 10) {
@@ -105,6 +106,7 @@ struct StatusLine: View {
             .help("Downloading. Click to see progress.")
         }
     }
+        .animation(reduceMotion ? nil : .spring(duration: 0.35), value: model.modelState)
         // Leave the middle of the bar to the buttons.
         .frame(maxWidth: 360, alignment: .leading)
     }

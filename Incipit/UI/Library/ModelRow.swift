@@ -8,6 +8,7 @@ struct ModelRow: View {
     /// Chosen under "Other sizes"; nil follows what is installed or downloading.
     @State private var chosenQuant: String?
     @State private var confirmingLarge = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var variant: ModelVariant {
         if let chosenQuant { return entry.variant(for: chosenQuant) }
@@ -56,6 +57,10 @@ struct ModelRow: View {
             }
         }
         .padding(.vertical, 12)
+        // The progress bar slides open, and "Download" gives way to "In use" with a little bounce.
+        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.3), value: model.downloads.job(key) != nil)
+        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.3), value: model.store.model(entry, variant)?.id)
+        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.3), value: model.loadedModel?.id)
         .confirmationDialog("\(entry.name) is too big for this Mac", isPresented: $confirmingLarge) {
             Button("Download Anyway") { model.downloads.start(entry, variant) }
             Button("Cancel", role: .cancel) {}

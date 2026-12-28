@@ -114,6 +114,20 @@ struct SetupView: View {
         return model.store.model(key)?.name ?? model.downloads.job(key)?.name ?? "the model"
     }
 
+    /// Which of its faces the download step shows, so that changes between them animate.
+    private var downloadPhase: Int {
+        guard let key = setup.chosenKey else { return 0 }
+        if model.store.model(key) != nil {
+            if case .failed = model.modelState { return 3 }
+            return 2
+        }
+        return model.downloads.job(key) != nil ? 1 : 0
+    }
+
+    private var arrive: AnyTransition {
+        reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity)
+    }
+
     private var download: some View {
         VStack(spacing: 20) {
             if let key = setup.chosenKey, model.store.model(key) != nil {
@@ -124,23 +138,32 @@ struct SetupView: View {
                         .multilineTextAlignment(.center)
                     Button("Try Again") { loadChosen() }
                 } else {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 44))
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
                     Text("Loading \(chosenName)…").font(.title.weight(.semibold))
                     ProgressView()
                     Text("This takes a few seconds.").foregroundStyle(.secondary)
                 }
             } else if let key = setup.chosenKey, let job = model.downloads.job(key) {
-                Text("Downloading \(job.name)").font(.title.weight(.semibold))
-                DownloadProgress(model: model, job: job)
-                Text("You can close Incipit; the download continues where it stopped next time.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                Group {
+                    Text("Downloading \(job.name)").font(.title.weight(.semibold))
+                    DownloadProgress(model: model, job: job)
+                    Text("You can close Incipit; the download continues where it stopped next time.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .transition(arrive)
             } else {
                 Text("The download was cancelled").font(.title.weight(.semibold))
                 Button("Choose a Model") { go(.choose) }
             }
         }
         .padding(40)
+        .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.35), value: downloadPhase)
         .onAppear { resumeChosen() }
     }
 
