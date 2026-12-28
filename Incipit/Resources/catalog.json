@@ -52,7 +52,7 @@
      ]
     }
    ],
-   "parameters": 119680512,
+   "parameters": 116534784,
    "architecture": "openai-gpt",
    "contextLength": 512,
    "cacheLayers": 12,
@@ -83,7 +83,7 @@
      ]
     }
    ],
-   "parameters": 838359040,
+   "parameters": 124439808,
    "architecture": "gpt2",
    "contextLength": 1024,
    "cacheLayers": 12,
@@ -144,7 +144,7 @@
      ]
     }
    ],
-   "parameters": 137022720,
+   "parameters": 124439808,
    "architecture": "gpt2",
    "contextLength": 1024,
    "cacheLayers": 12,
@@ -174,7 +174,7 @@
      ]
     }
    ],
-   "parameters": 406286336,
+   "parameters": 354823168,
    "architecture": "gpt2",
    "contextLength": 1024,
    "cacheLayers": 24,
@@ -204,7 +204,7 @@
      ]
     }
    ],
-   "parameters": 838359040,
+   "parameters": 774030080,
    "architecture": "gpt2",
    "contextLength": 1024,
    "cacheLayers": 36,
@@ -235,7 +235,7 @@
      ]
     }
    ],
-   "parameters": 1638022400,
+   "parameters": 1557611200,
    "architecture": "gpt2",
    "contextLength": 1024,
    "cacheLayers": 48,

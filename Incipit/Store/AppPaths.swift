@@ -17,5 +17,22 @@ enum AppPaths {
             .appendingPathComponent("Incipit", isDirectory: true)
     }()
 
+    /// Preferences. A test run with `INCIPIT_HOME` or under XCTest gets its own,
+    /// so it starts clean and leaves the real ones alone.
+    static var defaults: UserDefaults {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        if environment["INCIPIT_HOME"] != nil || environment["XCTestConfigurationFilePath"] != nil {
+            return testDefaults
+        }
+        #endif
+        return .standard
+    }
+
+    #if DEBUG
+    static let testDefaultsName = "io.github.scadavide55.incipit.test"
+    private static let testDefaults = UserDefaults(suiteName: testDefaultsName) ?? .standard
+    #endif
+
     static var models: URL { support.appendingPathComponent("Models", isDirectory: true) }
 }

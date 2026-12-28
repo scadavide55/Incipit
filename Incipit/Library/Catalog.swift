@@ -119,7 +119,11 @@ struct Catalog: Codable {
 
 enum Format {
     static func bytes(_ count: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: count, countStyle: .file)
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        // "0 KB" rather than "Zero KB" at the start of a download.
+        formatter.allowsNonnumericFormatting = false
+        return formatter.string(fromByteCount: count)
     }
 
     /// Memory is counted in powers of two, the way Macs are sold.

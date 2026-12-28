@@ -84,6 +84,21 @@ final class CatalogTests: XCTestCase {
         }
     }
 
+    /// The name says the size, so a count far from it is a catalog mistake.
+    func testParameterCountsMatchTheNames() {
+        let expected = ["gpt2-small": "124M", "gpt2-medium": "355M", "gpt2-large": "774M", "gpt2-xl": "1.6B",
+                        "smollm2-135m": "135M", "smollm2-360m": "362M", "qwen3-0.6b": "596M"]
+        for (id, count) in expected {
+            XCTAssertEqual(Catalog.bundled.model(id).map { Format.parameters($0.parameters) }, count, id)
+        }
+        for model in Catalog.bundled.models {
+            guard let size = model.name.split(separator: " ").compactMap({ part -> Double? in
+                part.hasSuffix("B") ? Double(part.dropLast()) : nil
+            }).first else { continue }
+            XCTAssertEqual(Double(model.parameters) / 1e9, size, accuracy: size * 0.2, model.id)
+        }
+    }
+
     func testSetupOffersExist() {
         for id in SetupGuide.offered { XCTAssertNotNil(Catalog.bundled.model(id), id) }
     }

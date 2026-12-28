@@ -21,7 +21,7 @@ final class SetupGuide {
 
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = AppPaths.defaults) {
         self.defaults = defaults
         step = Step(rawValue: defaults.integer(forKey: "setupStep")) ?? .welcome
         chosenKey = defaults.string(forKey: "setupModel")

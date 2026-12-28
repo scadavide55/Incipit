@@ -80,7 +80,7 @@ final class Settings {
     /// Tokens of text a model keeps in view, unless the model allows fewer.
     var contextLimit: Int { didSet { defaults.set(contextLimit, forKey: "contextLimit") } }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = AppPaths.defaults) {
         self.defaults = defaults
         var parameters = SamplingParameters()
         func stored(_ key: String) -> Double? { defaults.object(forKey: key) as? Double }

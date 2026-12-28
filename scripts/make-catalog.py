@@ -15,6 +15,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "Incipit" / "Resources" / "catalog.json"
 HUB = "https://huggingface.co"
 # The default quantization comes first in `quants`; the others go in the card's menu.
+# OpenAI's figures. The Hub counts GPT-2's shared weights twice, and for a repository
+# holding several models it reports whichever file it looked at.
+GPT2_PARAMETERS = {"gpt2-small": 124_439_808, "gpt2-medium": 354_823_168,
+                   "gpt2-large": 774_030_080, "gpt2-xl": 1_557_611_200,
+                   # The MLX files also count fixed attention masks, which are not parameters.
+                   "gpt2-small-mlx": 124_439_808, "gpt1-mlx": 116_534_784}
 OTHER_SMALL = ["Q8_0", "Q4_K_M", "Q5_K_M", "Q6_K"]
 OTHER_LARGE = ["Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"]
 
@@ -185,7 +191,7 @@ def build(model):
             {"quant": quant.upper(), "files": [file_record(model["stem"].format(quant))]}
             for quant in model["quants"]
         ]
-        parameters = info["gguf"]["total"]
+        parameters = GPT2_PARAMETERS.get(model["id"]) or info["gguf"]["total"]
         result["parameters"] = parameters
         first = result["variants"][0]["files"][0]["name"]
         result.update(memory_values(gguf_header(repo, revision, first), parameters))
@@ -195,7 +201,7 @@ def build(model):
         config = json.load(request(f"{HUB}/{repo}/resolve/{revision}/config.json"))
         heads = config["n_head"]
         result.update(
-            parameters=info["safetensors"]["total"], architecture=config["model_type"],
+            parameters=GPT2_PARAMETERS.get(model["id"]) or info["safetensors"]["total"], architecture=config["model_type"],
             contextLength=config["n_positions"], cacheLayers=config["n_layer"], cacheHeads=heads,
             keyLength=config["n_embd"] // heads, valueLength=config["n_embd"] // heads, activeFraction=1.0)
     print(f"{result['id']:20} {result['architecture']:10} {result['variants'][0]['files'][0]['size']:>12}")

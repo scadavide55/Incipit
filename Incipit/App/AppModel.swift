@@ -92,11 +92,11 @@ final class AppModel {
         setup.presentIfNeeded()
         guard backend == nil, loading == nil else { return }
         #if DEBUG
-        if let path = UserDefaults.standard.string(forKey: "modelPath") {
+        if let path = AppPaths.defaults.string(forKey: "modelPath") {
             return addModel(from: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
         }
         #endif
-        let last = UserDefaults.standard.string(forKey: "modelKey").flatMap(store.model)
+        let last = AppPaths.defaults.string(forKey: "modelKey").flatMap(store.model)
         if let model = last ?? store.installed.first(where: store.exists) { load(model) }
     }
 
@@ -128,7 +128,7 @@ final class AppModel {
         contextSize = nil
         tokensPerSecond = nil
         loadedModel = model
-        UserDefaults.standard.set(model.id, forKey: "modelKey")
+        AppPaths.defaults.set(model.id, forKey: "modelKey")
         let name = model.name
         let url = store.url(of: model)
         let limit = settings.contextLimit

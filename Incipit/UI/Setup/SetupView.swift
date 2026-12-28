@@ -23,6 +23,7 @@ struct SetupView: View {
         }
         .frame(width: 580, height: 480)
         .interactiveDismissDisabled()
+        .background(QuitAllowed())
         .importProblemAlert(model)
         .onAppear { finishIfReady() }
         .onChange(of: model.isReady) { finishIfReady() }
@@ -211,6 +212,20 @@ struct SetupView: View {
         setup.finish()
         model.prepareFirstText()
     }
+}
+
+/// A sheet normally blocks quitting. The guide resumes on the next launch, so
+/// quitting in the middle of it is fine.
+private struct QuitAllowed: NSViewRepresentable {
+    final class Marker: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.preventsApplicationTerminationWhenModal = false
+        }
+    }
+
+    func makeNSView(context: Context) -> Marker { Marker() }
+    func updateNSView(_ view: Marker, context: Context) {}
 }
 
 /// A sentence that finishes itself, to show what "continuing" means.
