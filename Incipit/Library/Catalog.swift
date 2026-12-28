@@ -138,7 +138,8 @@ enum Format {
     }
 
     static func context(_ tokens: Int) -> String {
-        tokens >= 1024 ? "\((tokens / 1024).formatted())K" : "\(tokens)"
+        if tokens >= 1_024_000 { return "\(Int((Double(tokens) / 1_024_000).rounded()))M" }
+        return tokens >= 1024 ? "\((tokens / 1024).formatted())K" : "\(tokens)"
     }
 
     static func duration(_ seconds: Double) -> String {

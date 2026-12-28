@@ -60,7 +60,7 @@ struct ModelRow: View {
             Button("Download Anyway") { model.downloads.start(entry, variant) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("It needs about \(Format.memory(requiredMemory)) of memory and this Mac has \(Format.memory(model.hardware.memory)). It may be very slow or fail to load.")
+            Text("It needs about \(Format.memory(requiredMemory)) of memory. This Mac has \(Format.memory(model.hardware.memory)) and can give a model about \(Format.memory(min(model.hardware.gpuMemory, model.hardware.memory))). It may be very slow or fail to load.")
         }
     }
 
