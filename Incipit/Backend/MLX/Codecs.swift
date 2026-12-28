@@ -214,9 +214,12 @@ struct GPT1Codec: TextCodec {
         if word.hasPrefix("\n") { return Array(word.utf8) }
         let before = previous.flatMap { tokens[$0] }
         let startsWord = before?.hasSuffix(Self.wordEnd) ?? true
-        let closing: Set<String> = [".", ",", "!", "?", ";", ":", "%", ")", "]", "}", "'", "n't"]
+        let closing: Set<String> = [".", ",", "!", "?", ";", ":", "%", ")", "]", "}", "'", "n't",
+                                    "'s", "'m", "'d", "'re", "'ve", "'ll"]
         let opening: Set<String> = ["(</w>", "[</w>", "{</w>", "\n</w>"]
-        if startsWord && !closing.contains(word) && !(before.map(opening.contains) ?? false) {
+        // Typed text splits "it's" into three tokens; the last one stays attached.
+        let endsContraction = before == "'</w>" && ["s", "t", "m", "d", "re", "ve", "ll"].contains(word)
+        if startsWord && !closing.contains(word) && !endsContraction && !(before.map(opening.contains) ?? false) {
             word = " " + word
         }
         return Array(word.utf8)

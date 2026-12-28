@@ -15,28 +15,26 @@ struct BottomBar: View {
                     .padding(.horizontal, 24)
                     .transition(.opacity)
             }
-            ZStack {
-                HStack {
-                    StatusLine(model: model)
-                    Spacer(minLength: 0)
-                }
-                HStack(spacing: 10) {
-                    Spacer(minLength: 0)
-                    if model.canUndoGeneration && !model.isGenerating && !model.showPreview {
-                        Button { model.undoGeneration() } label: {
-                            Label("Undo Last Generation", systemImage: "arrow.uturn.backward")
-                                .labelStyle(.iconOnly)
-                        }
-                        .help("Undo the last generation (⌥⌘Z)")
-                        Button { model.retry() } label: {
-                            Label("Retry", systemImage: "arrow.clockwise")
-                                .labelStyle(.iconOnly)
-                        }
-                        .disabled(!model.isReady)
-                        .help("Try a different continuation (⌘R)")
+            // Side by side, so a narrow window shortens the status instead of
+            // letting the buttons cover it.
+            HStack(spacing: 10) {
+                StatusLine(model: model)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if model.canUndoGeneration && !model.isGenerating && !model.showPreview {
+                    Button { model.undoGeneration() } label: {
+                        Label("Undo Last Generation", systemImage: "arrow.uturn.backward")
+                            .labelStyle(.iconOnly)
                     }
-                    mainButton
+                    .help("Undo the last generation (⌥⌘Z)")
+                    Button { model.retry() } label: {
+                        Label("Retry", systemImage: "arrow.clockwise")
+                            .labelStyle(.iconOnly)
+                    }
+                    .disabled(!model.isReady)
+                    .help("Try a different continuation (⌘R)")
                 }
+                mainButton
+                    .fixedSize()
             }
         }
         .controlSize(.large)
@@ -85,9 +83,13 @@ struct StatusLine: View {
                 ProgressView().controlSize(.small)
                 Text("Loading \(name)…")
             case .ready(let name):
-                Text(summary(name))
-                    .lineLimit(1)
-                    .help("Model, writing speed, and how much of the text the model can see at once (in tokens)")
+                // In a narrow window, leave out whole parts instead of cutting one short.
+                ViewThatFits(in: .horizontal) {
+                    Text(summary(name)).fixedSize()
+                    Text(summary(name, context: false)).fixedSize()
+                    Text(name).lineLimit(1)
+                }
+                .help("\(summary(name))\nModel, writing speed, and how much of the text the model can see at once (in tokens)")
             case .failed(let message):
                 Text(message).lineLimit(2)
                 Button("Choose another…") { openWindow(id: LibraryView.windowID) }.buttonStyle(.link)
@@ -107,17 +109,15 @@ struct StatusLine: View {
         }
     }
         .animation(reduceMotion ? nil : .spring(duration: 0.35), value: model.modelState)
-        // Leave the middle of the bar to the buttons.
-        .frame(maxWidth: 360, alignment: .leading)
     }
 
     /// One string, so every separator has the same space around it.
-    private func summary(_ name: String) -> String {
+    private func summary(_ name: String, context: Bool = true) -> String {
         var parts = [name]
         if let speed = model.tokensPerSecond {
             parts.append("\(Int(speed.rounded())) tokens/s")
         }
-        if let used = model.contextUsed, let size = model.contextSize {
+        if context, let used = model.contextUsed, let size = model.contextSize {
             parts.append("\(used.formatted()) of \(size.formatted()) context")
         }
         return parts.joined(separator: " · ")

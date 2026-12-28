@@ -173,6 +173,29 @@ final class MLXImportTests: XCTestCase {
     }
 }
 
+final class GPT1SpacingTests: XCTestCase {
+    /// GPT-1 only knows words, so the spaces are put back when text is shown.
+    func testSpacesReadNaturally() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let words = ["<unk>", "i</w>", "'m</w>", "it</w>", "'</w>", "s</w>", "mine</w>", ",</w>", "you</w>"]
+        let vocabulary = Dictionary(uniqueKeysWithValues: words.enumerated().map { ($1, $0) })
+        try JSONEncoder().encode(vocabulary).write(to: folder.appendingPathComponent("vocab.json"))
+        try Data().write(to: folder.appendingPathComponent("merges.txt"))
+        let codec = try GPT1Codec(folder: folder)
+
+        func text(_ tokens: [String]) -> String {
+            let ids = tokens.map { vocabulary[$0]! }
+            let bytes = ids.indices.flatMap { codec.bytes(of: ids[$0], after: $0 > 0 ? ids[$0 - 1] : nil) }
+            return String(decoding: bytes, as: UTF8.self)
+        }
+        // The first token of a continuation starts with a space.
+        XCTAssertEqual(text(["i</w>", "'m</w>", "mine</w>", ",</w>", "you</w>"]), " i'm mine, you")
+        XCTAssertEqual(text(["it</w>", "'</w>", "s</w>", "mine</w>"]), " it's mine")
+    }
+}
+
 final class SamplerTests: XCTestCase {
     func testGreedyTakesTheLargest() {
         var parameters = SamplingParameters()
