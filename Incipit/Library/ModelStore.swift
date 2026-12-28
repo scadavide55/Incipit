@@ -84,6 +84,21 @@ final class ModelStore {
         FileManager.default.fileExists(atPath: url(of: model).path)
     }
 
+    /// Whether the files are there and look like a model. It does not read the
+    /// weights, so loading can still fail.
+    func isUsable(_ model: InstalledModel) -> Bool {
+        let url = url(of: model).resolvingSymlinksInPath()
+        switch model.format {
+        case .gguf:
+            guard let file = try? FileHandle(forReadingFrom: url) else { return false }
+            defer { try? file.close() }
+            return (try? file.read(upToCount: 4)) == Data("GGUF".utf8)
+        case .mlx:
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
+            return names.contains { $0.hasSuffix(".safetensors") } && (try? MLXModelInfo(folder: url)) != nil
+        }
+    }
+
     /// Reads the folder again. A download counts only once its manifest is there,
     /// which is written after every file has been verified.
     func refresh() {

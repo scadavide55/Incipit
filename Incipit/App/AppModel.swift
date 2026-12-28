@@ -70,9 +70,22 @@ final class AppModel {
     var isReady: Bool { if case .ready = modelState { true } else { false } }
     var canContinue: Bool { isReady && !isGenerating && !isTextEmpty }
 
-    init(history: HistoryStore? = nil) {
+    /// Starts the engine for a model. Tests put their own in.
+    typealias Loader = (InstalledModel, URL, Int) async throws -> TextBackend
+
+    static let engine: Loader = { model, url, contextLimit in
+        switch model.format {
+        case .gguf: try await LlamaBackend.load(modelURL: url, contextLimit: contextLimit)
+        case .mlx: try await MLXBackend.load(folder: url, contextLimit: contextLimit)
+        }
+    }
+
+    @ObservationIgnored private let loader: Loader
+
+    init(history: HistoryStore? = nil, store: ModelStore? = nil, loader: @escaping Loader = AppModel.engine) {
         self.history = history ?? HistoryStore()
-        let store = ModelStore()
+        self.loader = loader
+        let store = store ?? ModelStore()
         self.store = store
         downloads = DownloadManager(store: store, catalog: Catalog.bundled)
         downloads.onInstalled = { [weak self] in self?.downloadFinished($0) }
@@ -89,23 +102,46 @@ final class AppModel {
 
     // MARK: Model
 
-    private static var isTesting: Bool {
-        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-    }
-
     /// Loads the last model used and continues unfinished downloads.
     func start() {
-        guard !Self.isTesting else { return }
+        guard !AppPaths.isTesting else { return }
         downloads.restore()
         setup.presentIfNeeded()
         guard backend == nil, loading == nil else { return }
         #if DEBUG
-        if let path = AppPaths.defaults.string(forKey: "modelPath") {
+        // Only as a launch argument: a saved setting must not pick the model.
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        if let path = arguments["modelPath"] as? String {
             return addModel(from: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
         }
         #endif
-        let last = AppPaths.defaults.string(forKey: "modelKey").flatMap(store.model)
-        if let model = last ?? store.installed.first(where: store.exists) { load(model) }
+        restoreModel()
+    }
+
+    /// Loads the model used last. If it is missing or cannot be opened, loads another
+    /// installed one and says so.
+    func restoreModel() {
+        let key = AppPaths.defaults.string(forKey: "modelKey")
+        let last = key.flatMap(store.model)
+        let lost: String? = key.map { _ in
+            (last?.name ?? AppPaths.defaults.string(forKey: "modelName")).map { "“\($0)”" }
+                ?? "The model you used last"
+        }
+        if let last, store.isUsable(last) {
+            load(last, restoring: Restore(lost: lost))
+        } else if let other = fallback(excluding: key.map { [$0] } ?? []) {
+            load(other, restoring: Restore(lost: lost, tried: key.map { [$0] } ?? []))
+        } else if let lost {
+            modelState = .failed("\(lost) is missing or damaged, and there is no other model to load.")
+        }
+    }
+
+    /// The smallest other model that looks whole: the quickest to load and the most
+    /// likely to fit in memory.
+    private func fallback(excluding tried: Set<String>) -> InstalledModel? {
+        store.installed
+            .filter { !tried.contains($0.id) && store.isUsable($0) }
+            .min { $0.size < $1.size }
     }
 
     func chooseModel() {
@@ -133,7 +169,20 @@ final class AppModel {
         importProblem = problem
     }
 
+    /// Loads a model the user chose.
     func load(_ model: InstalledModel) {
+        notice = nil
+        load(model, restoring: nil)
+    }
+
+    /// Set when the app, not the user, is choosing the model.
+    private struct Restore {
+        /// How to name the model that was wanted, if there was one.
+        var lost: String?
+        var tried: Set<String> = []
+    }
+
+    private func load(_ model: InstalledModel, restoring: Restore?) {
         stop()
         closeAlternatives()
         loading?.cancel()
@@ -143,25 +192,36 @@ final class AppModel {
         contextSize = nil
         tokensPerSecond = nil
         loadedModel = model
-        AppPaths.defaults.set(model.id, forKey: "modelKey")
         let name = model.name
         let url = store.url(of: model)
         let limit = settings.contextLimit
-        let format = model.format
         modelState = .loading(name)
         loading = Task {
             do {
-                let loaded: TextBackend = switch format {
-                case .gguf: try await LlamaBackend.load(modelURL: url, contextLimit: limit)
-                case .mlx: try await MLXBackend.load(folder: url, contextLimit: limit)
+                guard store.isUsable(model) else {
+                    throw BackendError("“\(name)” is missing or damaged. Download it or add it again from the library.")
                 }
+                let loaded = try await loader(model, url, limit)
                 guard !Task.isCancelled else { return loaded.shutdown() }
                 backend = loaded
                 contextSize = loaded.contextSize
                 modelState = .ready(name)
+                // Only a model that opened counts as the last one used.
+                AppPaths.defaults.set(model.id, forKey: "modelKey")
+                AppPaths.defaults.set(name, forKey: "modelName")
+                if let restoring, let lost = restoring.lost, !restoring.tried.isEmpty {
+                    notice = "\(lost) could not be opened, so Incipit loaded “\(name)” instead."
+                }
                 countContext()
             } catch {
                 if Task.isCancelled { return }
+                store.refresh()
+                if var restoring {
+                    restoring.tried.insert(model.id)
+                    if let other = fallback(excluding: restoring.tried) {
+                        return load(other, restoring: restoring)
+                    }
+                }
                 modelState = .failed(error.localizedDescription)
             }
             loading = nil
@@ -186,6 +246,11 @@ final class AppModel {
         if loadedModel?.id == model.id { unload() }
         do {
             try store.delete(model)
+            // Removed on purpose, so the next launch has nothing to report.
+            if AppPaths.defaults.string(forKey: "modelKey") == model.id {
+                AppPaths.defaults.removeObject(forKey: "modelKey")
+                AppPaths.defaults.removeObject(forKey: "modelName")
+            }
         } catch {
             report("The model could not be deleted: \(error.localizedDescription)", in: .library)
         }
@@ -195,7 +260,7 @@ final class AppModel {
     func contextLimitChanged() {
         guard let model = loadedModel else { return }
         let wanted = Estimate.context(limit: settings.contextLimit, modelMaximum: model.traits.contextLength)
-        if wanted != contextSize { load(model) }
+        if wanted != contextSize { load(model, restoring: Restore(lost: "“\(model.name)”")) }
     }
 
     private func downloadFinished(_ model: InstalledModel) {
@@ -203,6 +268,8 @@ final class AppModel {
         if setup.isPresented {
             if setup.chosenKey == model.id { load(model) }
         } else if loadedModel == nil {
+            load(model)
+        } else if case .failed = modelState {
             load(model)
         }
     }

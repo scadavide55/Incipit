@@ -233,6 +233,10 @@ final class InstanceTests: XCTestCase {
 
     /// Starts the app a second time, as another process, on a folder already in use.
     func testASecondCopyAsksTheFirstToShowItselfAndQuits() throws {
+        #if !DEBUG
+        // A release build ignores INCIPIT_HOME: the second copy would use the real folder.
+        throw XCTSkip("Debug builds only.")
+        #endif
         let lock = try XCTUnwrap(InstanceLock(folder: folder))
         let asked = expectation(description: "asked to come to the front")
         let observer = DistributedNotificationCenter.default().addObserver(

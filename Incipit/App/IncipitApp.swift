@@ -8,7 +8,7 @@ enum Launch {
 
     static func main() {
         // The test host runs inside the app and uses its own folder.
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+        if !AppPaths.isTesting {
             guard let held = InstanceLock(folder: AppPaths.support) else {
                 InstanceLock.handOver(folder: AppPaths.support)
             }
@@ -41,11 +41,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor lazy var model = AppModel()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        #if DEBUG
         // A test run must not take the keyboard away from whatever the user is doing.
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+        if AppPaths.isTesting {
             NSApp.setActivationPolicy(.accessory)
         }
+        #if DEBUG
         // Lets screenshots be taken in both appearances without changing the system setting.
         switch ProcessInfo.processInfo.environment["INCIPIT_APPEARANCE"] {
         case "light": NSApp.appearance = NSAppearance(named: .aqua)

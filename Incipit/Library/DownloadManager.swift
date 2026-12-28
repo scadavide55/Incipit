@@ -97,6 +97,8 @@ final class DownloadManager {
     }
 
     func cancel(_ id: String) {
+        // With no download to cancel, the folder holds an installed model.
+        guard job(id) != nil else { return }
         let task = tasks.removeValue(forKey: id)
         task?.cancel()
         jobs.removeAll { $0.id == id }
