@@ -53,11 +53,11 @@ struct LibraryView: View {
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
-            model.addModel(from: url)
+            model.addModel(from: url, reportingIn: .library)
             tab = .installed
             return true
         } isTargeted: { dropTargeted = $0 }
-        .importProblemAlert(model)
+        .importProblemAlert(model, host: .library)
     }
 
     private var header: some View {
@@ -209,9 +209,9 @@ extension Fit {
 }
 
 extension View {
-    func importProblemAlert(_ model: AppModel) -> some View {
+    func importProblemAlert(_ model: AppModel, host: AppModel.ImportHost) -> some View {
         alert("That model cannot be used", isPresented: Binding(
-            get: { model.importProblem != nil },
+            get: { model.importProblem != nil && model.importProblemHost == host },
             set: { if !$0 { model.importProblem = nil } }
         )) {
             Button("OK") { model.importProblem = nil }

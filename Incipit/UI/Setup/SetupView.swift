@@ -24,7 +24,7 @@ struct SetupView: View {
         .frame(width: 580, height: 480)
         .interactiveDismissDisabled()
         .background(QuitAllowed())
-        .importProblemAlert(model)
+        .importProblemAlert(model, host: .setup)
         .onAppear { finishIfReady() }
         .onChange(of: model.isReady) { finishIfReady() }
         .onChange(of: model.loadedModel?.id) { finishIfReady() }

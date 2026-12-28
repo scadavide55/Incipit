@@ -24,7 +24,7 @@ struct MainView: View {
         .sheet(isPresented: Bindable(model.setup).isPresented) {
             SetupView(model: model)
         }
-        .importProblemAlert(model)
+        .importProblemAlert(model, host: .main)
     }
 
     @ToolbarContentBuilder

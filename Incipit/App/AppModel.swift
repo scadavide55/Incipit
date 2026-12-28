@@ -39,6 +39,10 @@ final class AppModel {
     private(set) var loadedModel: InstalledModel?
     /// Why a file the user chose could not be added.
     var importProblem: String?
+    /// The one place that shows `importProblem`, so it never appears twice.
+    private(set) var importProblemHost = ImportHost.main
+
+    enum ImportHost { case main, setup, library }
     private(set) var isGenerating = false
     private(set) var waitingForFirstToken = false
     private(set) var tokensPerSecond: Double?
@@ -110,12 +114,18 @@ final class AppModel {
     }
 
     /// Adds a model from disk to the library and loads it.
-    func addModel(from url: URL) {
+    func addModel(from url: URL, reportingIn host: ImportHost? = nil) {
         do {
             load(try store.add(url))
         } catch {
-            importProblem = error.localizedDescription
+            report(error.localizedDescription, in: host)
         }
+    }
+
+    private func report(_ problem: String, in host: ImportHost?) {
+        let inLibrary = NSApp.keyWindow?.identifier?.rawValue.hasPrefix(LibraryView.windowID) == true
+        importProblemHost = host ?? (setup.isPresented ? .setup : inLibrary ? .library : .main)
+        importProblem = problem
     }
 
     func load(_ model: InstalledModel) {
@@ -168,7 +178,7 @@ final class AppModel {
         do {
             try store.delete(model)
         } catch {
-            importProblem = "The model could not be deleted: \(error.localizedDescription)"
+            report("The model could not be deleted: \(error.localizedDescription)", in: .library)
         }
     }
 
