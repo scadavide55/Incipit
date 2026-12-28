@@ -61,6 +61,42 @@ protocol TextBackend: AnyObject, Sendable {
     func shutdown()
 }
 
+/// A base model writes worse when its text ends in a space, so the model reads the text
+/// without it. It then usually writes that space itself, and the editor, which already
+/// has it, leaves it out.
+struct TrailingSpaces {
+    /// What the model reads: no spaces at the end, line breaks kept.
+    let prompt: String
+    /// Spaces still to leave out, counted apart because text and tokens arrive apart.
+    private var inText: Int
+    private var inTokens: Int
+
+    init(_ text: String) {
+        let tail = text.reversed().prefix { $0 == " " || $0.isNewline }
+        let trimmed = String(text.dropLast(tail.count)) + String(tail.reversed().filter(\.isNewline))
+        // Text made of spaces alone goes as it is: there is nothing else to read.
+        prompt = trimmed.isEmpty ? text : trimmed
+        inText = trimmed.isEmpty ? 0 : text.reversed().prefix { $0 == " " }.count
+        inTokens = inText
+    }
+
+    /// Removes from the start of the new text and tokens the spaces already there.
+    mutating func absorb(_ text: String, _ tokens: [GeneratedToken]) -> (String, [GeneratedToken]) {
+        let space = UInt8(ascii: " ")
+        let dropped = text.utf8.prefix(inText).prefix { $0 == space }.count
+        let rest = String(decoding: text.utf8.dropFirst(dropped), as: UTF8.self)
+        inText = rest.isEmpty ? inText - dropped : 0
+        let kept = tokens.map { token in
+            let dropped = token.bytes.prefix(inTokens).prefix { $0 == space }.count
+            let bytes = Array(token.bytes.dropFirst(dropped))
+            if !token.bytes.isEmpty { inTokens = bytes.isEmpty ? inTokens - dropped : 0 }
+            return GeneratedToken(id: token.id, bytes: bytes, probability: token.probability,
+                                  alternatives: token.alternatives)
+        }
+        return (rest, kept)
+    }
+}
+
 enum ContextWindow {
     /// Keeps the most recent tokens of `prompt` and leaves room for the output.
     static func fit(prompt: [Int], contextSize: Int, maxTokens: Int) -> (prompt: [Int], maxTokens: Int) {

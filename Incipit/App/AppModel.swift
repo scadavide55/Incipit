@@ -332,13 +332,14 @@ final class AppModel {
         generation = Task {
             var produced = 0
             var firstToken: Date?
+            var spaces = TrailingSpaces(before)
             do {
-                var prompt = try await backend.tokenize(before)
+                var prompt = try await backend.tokenize(spaces.prompt)
                 try Task.checkCancellation()
                 if let forced {
                     prompt.append(forced.id)
-                    editor.append(text: String(decoding: forced.bytes, as: UTF8.self), tokens: [forced],
-                                  highlight: true)
+                    let (text, tokens) = spaces.absorb(String(decoding: forced.bytes, as: UTF8.self), [forced])
+                    editor.append(text: text, tokens: tokens, highlight: true)
                     produced = 1
                     parameters.maxTokens -= 1
                 }
@@ -352,7 +353,8 @@ final class AppModel {
                 for try await event in backend.generate(prompt: window.prompt, parameters: parameters) {
                     try Task.checkCancellation()
                     switch event {
-                    case .chunk(let text, let tokens):
+                    case .chunk(let piece, let new):
+                        let (text, tokens) = spaces.absorb(piece, new)
                         waitingForFirstToken = false
                         editor.append(text: text, tokens: tokens)
                         produced += tokens.count
