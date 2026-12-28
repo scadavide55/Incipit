@@ -27,8 +27,7 @@ final class MLXTests: XCTestCase {
     }
 
     private func reference(_ name: String) throws -> [Case] {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/parity.json")
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "parity", withExtension: "json"))
         let all = try JSONDecoder().decode([String: [Case]].self, from: Data(contentsOf: file))
         return try XCTUnwrap(all[name])
     }

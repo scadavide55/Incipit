@@ -199,8 +199,7 @@ final class DownloadTests: XCTestCase {
         try weights.write(to: files.appendingPathComponent("tiny.gguf"))
         try config.write(to: files.appendingPathComponent("config.json"))
 
-        let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("scripts/test-server.py")
+        let script = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "test-server", withExtension: "py"))
         log = folder.appendingPathComponent("server.log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         server = Process()
