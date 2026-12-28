@@ -1,0 +1,17 @@
+import Foundation
+
+enum AppPaths {
+    /// `~/Library/Application Support/Incipit`. Debug builds accept `INCIPIT_HOME`
+    /// so that tests can start from a clean state without touching real data.
+    static let support: URL = {
+        #if DEBUG
+        if let override = ProcessInfo.processInfo.environment["INCIPIT_HOME"] {
+            return URL(fileURLWithPath: override, isDirectory: true)
+        }
+        #endif
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Incipit", isDirectory: true)
+    }()
+
+    static var models: URL { support.appendingPathComponent("Models", isDirectory: true) }
+}

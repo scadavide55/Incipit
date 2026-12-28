@@ -1,0 +1,5 @@
+Incipit.xcodeproj/
+.DS_Store
+build/
+DerivedData/
+__pycache__/

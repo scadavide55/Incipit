@@ -1,0 +1,59 @@
+name: Incipit
+options:
+  bundleIdPrefix: io.github.scadavide55
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    ARCHS: arm64
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_APP_SANDBOX: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  Incipit:
+    type: application
+    platform: macOS
+    sources:
+      - path: Incipit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.scadavide55.incipit
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+    info:
+      path: Support/Info.plist
+      properties:
+        CFBundleDisplayName: Incipit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    postBuildScripts:
+      - name: Embed llama-server
+        script: '"$SRCROOT/scripts/embed-llama.sh"'
+        basedOnDependencyAnalysis: false
+  IncipitTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: IncipitTests
+    dependencies:
+      - target: Incipit
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Incipit:
+    build:
+      targets:
+        Incipit: all
+    test:
+      targets:
+        - IncipitTests
