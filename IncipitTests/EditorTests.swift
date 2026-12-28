@@ -158,3 +158,33 @@ final class ToolbarTests: XCTestCase {
         XCTAssertTrue(buttons.allSatisfy { !$0.hasSuffix("tip=-") }, report.joined(separator: "\n"))
     }
 }
+
+/// The openings sit on top of the AppKit text view, which must not swallow their clicks.
+@MainActor
+final class OpeningClickTests: XCTestCase {
+    func testAClickOnAnOpeningDoesNotReachTheTextView() async throws {
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        let window = try XCTUnwrap(NSApp.windows.first { $0.toolbar != nil })
+        if let sheet = window.attachedSheet { window.endSheet(sheet) }
+        let frameView = try XCTUnwrap(window.contentView?.superview)
+
+        var queue: [NSView] = [frameView]
+        var textView: IncipitTextView?
+        while let view = queue.popLast() {
+            if let found = view as? IncipitTextView { textView = found }
+            queue += view.subviews
+        }
+        let editor = try XCTUnwrap(textView)
+        // The window may have restored a text: empty it the way typing would.
+        editor.insertText("", replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
+        try await Task.sleep(nanoseconds: 700_000_000)
+        let scroll = try XCTUnwrap(editor.enclosingScrollView)
+        let area = scroll.convert(scroll.bounds, to: nil)
+        // Window coordinates grow upward; the first opening is about 157 points down.
+        let point = NSPoint(x: area.midX - 150, y: area.maxY - 157)
+
+        let hit = frameView.hitTest(frameView.convert(point, from: nil))
+        XCTAssertFalse(hit?.isDescendant(of: scroll) ?? true,
+                       "the click goes to \(hit.map { String(describing: type(of: $0)) } ?? "nothing")")
+    }
+}
