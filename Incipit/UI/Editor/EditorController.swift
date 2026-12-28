@@ -17,11 +17,23 @@ final class EditorController: NSObject, NSTextViewDelegate {
         let generation: Int
         let start: Int
         var length = 0
+        /// How much of `length` is visible so far. The rest is in place but unseen,
+        /// so words never jump to the next line halfway through.
+        var shown = 0
+        /// Recently shown pieces that are still fading in.
+        var fading: [(offset: Int, length: Int, since: CFTimeInterval)] = []
+        var pacer = RevealPacer()
+        var lastFrame: CFTimeInterval = 0
+        var lastShown: CFTimeInterval = 0
+        var follows = true
+        var drained: CheckedContinuation<Void, Never>?
+        /// Set once the model is done: what is left goes out at this steady pace.
+        var finishingRate = 0.0
         var spans = TokenSpans()
         let before: NSAttributedString
     }
 
-    let scrollView = NSScrollView()
+    let scrollView = WritingScrollView()
     let textView = IncipitTextView(usingTextLayoutManager: true)
 
     var onChange: (() -> Void)?
@@ -29,6 +41,13 @@ final class EditorController: NSObject, NSTextViewDelegate {
     var onEscape: (() -> Bool)?
 
     private var session: Session?
+    private var frames: Timer?
+    #if DEBUG
+    /// Lets tests animate in a window that is not on screen.
+    var animatesUnseen = false
+    #endif
+    private let indicator = WritingIndicator()
+    private static let fadeDuration = 0.18
     private var typedRange: NSRange?
     private var font = EditorFont.newYork.font(size: CGFloat(Settings.defaultTextSize))
 
@@ -56,6 +75,15 @@ final class EditorController: NSObject, NSTextViewDelegate {
         textView.setAccessibilityLabel("Text")
         textView.onClickCharacter = { [weak self] in self?.clicked(at: $0) }
         textView.onEscape = { [weak self] in self?.onEscape?() ?? false }
+
+        indicator.hide()
+        textView.addSubview(indicator)
+        scrollView.onUserScroll = { [weak self] in self?.userScrolled() }
+        NotificationCenter.default.addObserver(
+            forName: NSScrollView.didLiveScrollNotification, object: scrollView, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.userScrolled() }
+        }
 
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true
@@ -99,6 +127,7 @@ final class EditorController: NSObject, NSTextViewDelegate {
     }
 
     func load(_ content: TextContent) {
+        stopAnimating()
         session = nil
         textView.isEditable = true
         let string = NSMutableAttributedString(string: content.text, attributes: baseAttributes)
@@ -177,22 +206,21 @@ final class EditorController: NSObject, NSTextViewDelegate {
                           before: NSAttributedString(attributedString: storage))
         textView.isEditable = false
         textView.scrollRangeToVisible(NSRange(location: session!.start, length: 0))
+        startAnimating()
     }
 
-    func append(text: String, tokens: [GeneratedToken]) {
+    func append(text: String, tokens: [GeneratedToken], highlight: Bool = false) {
         guard var current = session, let storage = textView.textStorage else { return }
+        let added = NSRange(location: current.start + current.length, length: (text as NSString).length)
         if !text.isEmpty {
             var attributes = baseAttributes
-            attributes[.foregroundColor] = Theme.generatedText
+            attributes[.foregroundColor] = animates ? NSColor.clear : Theme.generatedText
             attributes[Self.generationKey] = current.generation
-            let follow = isScrolledToEnd
-            storage.replaceCharacters(in: NSRange(location: current.start + current.length, length: 0),
+            storage.replaceCharacters(in: NSRange(location: added.location, length: 0),
                                       with: NSAttributedString(string: text, attributes: attributes))
-            current.length += (text as NSString).length
+            current.length += added.length
+            if !animates { current.shown = current.length }
             textView.didChangeText()
-            if follow {
-                textView.scrollRangeToVisible(NSRange(location: current.start + current.length, length: 0))
-            }
         }
         for mark in current.spans.add(text: text, tokens: tokens) {
             let range = NSRange(location: current.start + mark.location, length: mark.length)
@@ -201,11 +229,32 @@ final class EditorController: NSObject, NSTextViewDelegate {
             }
         }
         session = current
+        if highlight && !text.isEmpty { flash(added) }
+        if !animates { placeIndicatorAndScroll(elapsed: 1) }
+    }
+
+    /// Waits until everything received is on screen, which takes a moment at most.
+    func finishWriting() async {
+        guard let current = session, current.shown < current.length || !current.fading.isEmpty else { return }
+        await withCheckedContinuation { continuation in
+            session?.drained = continuation
+            session?.finishingRate = Double(current.length - current.shown) / 0.2
+        }
     }
 
     /// Ends the current generation and makes it a single step for Edit > Undo.
-    func endGeneration() {
-        guard let current = session else { return }
+    /// With `discardingUnseen`, what has not appeared yet never does: Stop means now.
+    func endGeneration(discardingUnseen: Bool = false) {
+        guard var current = session, let storage = textView.textStorage else { return }
+        stopAnimating()
+        if discardingUnseen && current.shown < current.length {
+            storage.deleteCharacters(in: NSRange(location: current.start + current.shown,
+                                                 length: current.length - current.shown))
+            current.length = current.shown
+            textView.didChangeText()
+        }
+        storage.addAttribute(.foregroundColor, value: Theme.generatedText,
+                             range: NSRange(location: current.start, length: current.length))
         session = nil
         textView.isEditable = true
         textView.setSelectedRange(NSRange(location: min(current.start + current.length, length), length: 0))
@@ -215,9 +264,137 @@ final class EditorController: NSObject, NSTextViewDelegate {
         onChange?()
     }
 
-    private var isScrolledToEnd: Bool {
-        let visible = scrollView.contentView.bounds
-        return textView.frame.maxY - visible.maxY < 60
+    // MARK: Animation
+
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// Nothing is animated that nobody can see.
+    private var animates: Bool {
+        #if DEBUG
+        if animatesUnseen { return true }
+        #endif
+        return !reduceMotion && textView.window?.occlusionState.contains(.visible) == true
+    }
+
+    private func startAnimating() {
+        frames?.invalidate()
+        session?.lastFrame = CACurrentMediaTime()
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.frame() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        frames = timer
+        placeIndicatorAndScroll(elapsed: 0)
+    }
+
+    private func stopAnimating() {
+        frames?.invalidate()
+        frames = nil
+        indicator.hide()
+        session?.drained?.resume()
+        session?.drained = nil
+    }
+
+    private func frame() {
+        guard var current = session, let storage = textView.textStorage else { return }
+        let now = CACurrentMediaTime()
+        let elapsed = min(0.1, now - current.lastFrame)
+        current.lastFrame = now
+
+        let waiting = current.length - current.shown
+        var count = animates ? current.pacer.characters(waiting: waiting, elapsed: elapsed) : waiting
+        count = max(count, min(waiting, Int((current.finishingRate * elapsed).rounded(.up))))
+        if count > 0 {
+            // Whole characters only: never half of an emoji or an accented letter.
+            let text = storage.mutableString
+            let from = current.start + current.shown
+            var to = from
+            let end = current.start + current.length
+            while count > 0 && to < end {
+                to = min(end, NSMaxRange(text.rangeOfComposedCharacterSequence(at: to)))
+                count -= 1
+            }
+            current.fading.append((current.shown, to - from, animates ? now : 0))
+            current.shown = to - current.start
+            current.lastShown = now
+        }
+        if !current.fading.isEmpty {
+            storage.beginEditing()
+            for piece in current.fading {
+                // Faintly there from the first frame, so the caret never runs ahead of the ink.
+                let progress = max(0.25, (now - piece.since) / Self.fadeDuration)
+                storage.addAttribute(.foregroundColor, value: Theme.generatedText(opacity: progress),
+                                     range: NSRange(location: current.start + piece.offset, length: piece.length))
+            }
+            storage.endEditing()
+            current.fading.removeAll { now - $0.since >= Self.fadeDuration }
+        }
+        session = current
+        placeIndicatorAndScroll(elapsed: elapsed)
+        if current.shown == current.length && current.fading.isEmpty {
+            session?.drained = nil
+            current.drained?.resume()
+        }
+    }
+
+    private func placeIndicatorAndScroll(elapsed: Double) {
+        guard let current = session,
+              let line = textView.rect(for: NSRange(location: current.start + current.shown, length: 0))
+        else { return indicator.hide() }
+        let mode: WritingIndicator.Mode = current.length == 0 ? .thinking
+            : CACurrentMediaTime() - current.lastShown < 0.4 ? .writing : .waiting
+        indicator.show(mode, at: line, font: font, reduceMotion: reduceMotion)
+
+        guard current.follows else { return }
+        let clip = scrollView.contentView
+        let target = line.maxY + 56 - clip.bounds.height
+        let distance = target - clip.bounds.origin.y
+        guard distance > 0.5 else { return }
+        // Glides toward the writing instead of jumping a line at a time.
+        let step = reduceMotion ? distance : distance * min(1, CGFloat(elapsed) * 14)
+        var bounds = clip.bounds
+        bounds.origin.y += max(step, 0.5)
+        clip.scroll(to: clip.constrainBoundsRect(bounds).origin)
+        scrollView.reflectScrolledClipView(clip)
+    }
+
+    /// Scrolling away from the writing stops the following; scrolling back resumes it.
+    private func userScrolled() {
+        guard let current = session,
+              let line = textView.rect(for: NSRange(location: current.start + current.shown, length: 0))
+        else { return }
+        session?.follows = line.maxY <= scrollView.contentView.bounds.maxY + 8
+    }
+
+    /// Draws the eye to a word that was just swapped for another.
+    private func flash(_ range: NSRange) {
+        guard let rect = textView.rect(for: range) else { return }
+        textView.wantsLayer = true
+        let mark = CALayer()
+        mark.frame = rect.insetBy(dx: -2, dy: -1)
+        mark.cornerRadius = 4
+        textView.effectiveAppearance.performAsCurrentDrawingAppearance {
+            mark.backgroundColor = (NSColor(named: "AccentColor") ?? .controlAccentColor)
+                .withAlphaComponent(0.35).cgColor
+        }
+        mark.opacity = 0
+        textView.layer?.addSublayer(mark)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { mark.removeFromSuperlayer() }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        fade.duration = 0.7
+        mark.add(fade, forKey: "fade")
+        if !reduceMotion {
+            let spring = CASpringAnimation(keyPath: "transform.scale")
+            spring.fromValue = 1.35
+            spring.toValue = 1
+            spring.damping = 12
+            spring.duration = spring.settlingDuration
+            mark.add(spring, forKey: "spring")
+        }
+        CATransaction.commit()
     }
 
     /// Removes everything the last generation wrote. Returns where it started.

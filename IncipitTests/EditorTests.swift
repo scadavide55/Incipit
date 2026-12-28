@@ -188,3 +188,118 @@ final class OpeningClickTests: XCTestCase {
                        "the click goes to \(hit.map { String(describing: type(of: $0)) } ?? "nothing")")
     }
 }
+
+final class RevealPacerTests: XCTestCase {
+    private func run(tokensPerSecond: Double, seconds: Double) -> (worst: Int, shown: Int) {
+        var pacer = RevealPacer()
+        var received = 0.0, shown = 0, worst = 0
+        for _ in 0..<Int(seconds * 60) {
+            received += tokensPerSecond * 4 / 60
+            shown += pacer.characters(waiting: Int(received) - shown, elapsed: 1.0 / 60)
+            worst = max(worst, Int(received) - shown)
+        }
+        return (worst, shown)
+    }
+
+    /// The animation never trails a fast model by more than a moment.
+    func testKeepsUpWithAFastModel() {
+        for speed in [8.0, 60, 250] {
+            let result = run(tokensPerSecond: speed, seconds: 10)
+            XCTAssertLessThanOrEqual(Double(result.worst), speed * 4 * RevealPacer.lag + 8, "\(speed) tokens/s")
+        }
+    }
+
+    func testShowsEverythingThatArrives() {
+        var pacer = RevealPacer()
+        var waiting = 500
+        var frames = 0
+        while waiting > 0 && frames < 600 {
+            waiting -= pacer.characters(waiting: waiting, elapsed: 1.0 / 60)
+            frames += 1
+        }
+        XCTAssertEqual(waiting, 0)
+        XCTAssertLessThan(frames, 120)
+    }
+}
+
+/// The animation in a real text view, without putting a window on screen.
+@MainActor
+final class TypingAnimationTests: XCTestCase {
+    private func makeEditor() -> (EditorController, NSWindow) {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 300),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .aqua)
+        let editor = EditorController()
+        editor.animatesUnseen = true
+        editor.scrollView.frame = window.contentLayoutRect
+        window.contentView = editor.scrollView
+        return (editor, window)
+    }
+
+    private func alpha(_ editor: EditorController, at index: Int) -> CGFloat {
+        let color = editor.textView.textStorage?.attribute(.foregroundColor, at: index, effectiveRange: nil) as? NSColor
+        return color?.usingColorSpace(.sRGB)?.alphaComponent ?? -1
+    }
+
+    private func save(_ view: NSView, as name: String) throws {
+        let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("IncipitFrames")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try image.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name))
+    }
+
+    private let story = String(repeating: "and the light went round over the water once more, ", count: 8)
+
+    func testTextAppearsGraduallyAndStopKeepsOnlyWhatWasSeen() async throws {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.load(TextContent(text: "The keeper waited"))
+        let start = editor.length
+        editor.beginGeneration(1, at: start)
+        editor.append(text: " " + story, tokens: [])
+        XCTAssertEqual(editor.length, start + story.utf16.count + 1)
+        XCTAssertEqual(alpha(editor, at: editor.length - 1), 0, "the end has not appeared yet")
+
+        try await Task.sleep(nanoseconds: 120_000_000)
+        try save(editor.scrollView, as: "mid-fade.png")
+        XCTAssertGreaterThan(alpha(editor, at: start), 0)
+        XCTAssertEqual(alpha(editor, at: editor.length - 1), 0)
+
+        editor.endGeneration(discardingUnseen: true)
+        XCTAssertGreaterThan(editor.length, start)
+        XCTAssertLessThan(editor.length, start + story.utf16.count / 2)
+        for index in start..<editor.length { XCTAssertEqual(alpha(editor, at: index), 1) }
+        XCTAssertTrue(editor.canUndoGeneration)
+    }
+
+    func testFinishingShowsEverythingQuicklyAndFollowsTheText() async throws {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.load(TextContent(text: "The keeper waited"))
+        editor.beginGeneration(1, at: editor.length)
+        let long = String(repeating: "\nOne more night passed by.", count: 30)
+        editor.append(text: long, tokens: [])
+        let began = Date()
+        await editor.finishWriting()
+        XCTAssertLessThan(-began.timeIntervalSinceNow, 0.7, "the model is done, so the rest comes at once")
+        XCTAssertEqual(alpha(editor, at: editor.length - 1), 1)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertGreaterThan(editor.scrollView.contentView.bounds.origin.y, 100, "the view follows the writing")
+        try save(editor.scrollView, as: "followed.png")
+        editor.endGeneration()
+        XCTAssertEqual(editor.text, "The keeper waited" + long)
+    }
+
+    func testAnEmojiIsNeverCutInHalf() async throws {
+        let (editor, window) = makeEditor()
+        defer { window.close() }
+        editor.load(TextContent(text: "A"))
+        editor.beginGeneration(1, at: 1)
+        editor.append(text: String(repeating: "👩‍👩‍👧é", count: 40), tokens: [])
+        try await Task.sleep(nanoseconds: 90_000_000)
+        editor.endGeneration(discardingUnseen: true)
+        XCTAssertTrue(editor.text.dropFirst().allSatisfy { $0 == "👩‍👩‍👧" || $0 == "é" }, editor.text)
+    }
+}

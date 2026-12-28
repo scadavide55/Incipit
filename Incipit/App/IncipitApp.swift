@@ -26,6 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         #if DEBUG
+        // A test run must not take the keyboard away from whatever the user is doing.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            NSApp.setActivationPolicy(.accessory)
+        }
         // Lets screenshots be taken in both appearances without changing the system setting.
         switch ProcessInfo.processInfo.environment["INCIPIT_APPEARANCE"] {
         case "light": NSApp.appearance = NSAppearance(named: .aqua)

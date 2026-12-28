@@ -261,7 +261,8 @@ final class AppModel {
                 try Task.checkCancellation()
                 if let forced {
                     prompt.append(forced.id)
-                    editor.append(text: String(decoding: forced.bytes, as: UTF8.self), tokens: [forced])
+                    editor.append(text: String(decoding: forced.bytes, as: UTF8.self), tokens: [forced],
+                                  highlight: true)
                     produced = 1
                     parameters.maxTokens -= 1
                 }
@@ -304,6 +305,9 @@ final class AppModel {
                 if Task.isCancelled { return }
                 notice = error.localizedDescription
             }
+            await editor.finishWriting()
+            // Stop during the last words has already tidied up.
+            guard !Task.isCancelled else { return }
             finishGeneration()
         }
     }
@@ -311,14 +315,14 @@ final class AppModel {
     func stop() {
         guard isGenerating else { return }
         generation?.cancel()
-        finishGeneration()
+        finishGeneration(stopped: true)
     }
 
-    private func finishGeneration() {
+    private func finishGeneration(stopped: Bool = false) {
         generation = nil
         isGenerating = false
         waitingForFirstToken = false
-        editor.endGeneration()
+        editor.endGeneration(discardingUnseen: stopped)
     }
 
     // MARK: Alternatives
