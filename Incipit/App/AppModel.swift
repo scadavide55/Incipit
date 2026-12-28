@@ -2,68 +2,364 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
+enum ModelState: Equatable {
+    case none
+    case loading(String)
+    case ready(String)
+    case failed(String)
+
+    var name: String? {
+        switch self {
+        case .loading(let name), .ready(let name): name
+        case .none, .failed: nil
+        }
+    }
+}
+
+/// The token the user clicked, and where it is on screen.
+struct TokenSelection: Equatable {
+    let mark: TokenMark
+    let rect: NSRect
+}
+
 @MainActor
 @Observable
 final class AppModel {
-    var text = ""
-    var status = "No model loaded"
-    var isGenerating = false
-    private var backend: TextBackend?
-    private var generation: Task<Void, Never>?
+    let settings = Settings()
+    let history = HistoryStore()
+    @ObservationIgnored let editor = EditorController()
+
+    private(set) var modelState: ModelState = .none
+    private(set) var isGenerating = false
+    private(set) var waitingForFirstToken = false
+    private(set) var tokensPerSecond: Double?
+    private(set) var contextUsed: Int?
+    private(set) var contextSize: Int?
+    private(set) var isTextEmpty = true
+    private(set) var canUndoGeneration = false
+    private(set) var documentID = UUID()
+    /// Shown above the bottom bar until the next action.
+    var notice: String?
+    var showPreview = false
+    var showInspector = false
+    var sidebarVisibility: NavigationSplitViewVisibility = .detailOnly
+
+    @ObservationIgnored private var backend: TextBackend?
+    @ObservationIgnored private var generation: Task<Void, Never>?
+    @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var counting: Task<Void, Never>?
+    @ObservationIgnored private var documentCreated = Date()
+    @ObservationIgnored private var tokenPopover: NSPopover?
+
+    var isReady: Bool { if case .ready = modelState { true } else { false } }
+    var canContinue: Bool { isReady && !isGenerating && !isTextEmpty }
+
+    init() {
+        editor.onChange = { [weak self] in self?.textChanged() }
+        editor.onTokenClick = { [weak self] in self?.showAlternatives(for: $0, at: $1) }
+        editor.onEscape = { [weak self] in
+            guard let self, isGenerating else { return false }
+            stop()
+            return true
+        }
+        if let latest = history.documents.first { open(latest) }
+    }
+
+    // MARK: Model
 
     func loadSavedModel() {
-        guard backend == nil, let path = UserDefaults.standard.string(forKey: "modelPath") else { return }
+        guard backend == nil, loading == nil,
+              ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+              let path = UserDefaults.standard.string(forKey: "modelPath") else { return }
         load(URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
     }
 
     func chooseModel() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "gguf") ?? .data]
+        panel.message = "Choose a GGUF model file"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         UserDefaults.standard.set(url.path, forKey: "modelPath")
         load(url)
     }
 
     private func load(_ url: URL) {
+        stop()
+        loading?.cancel()
         backend?.shutdown()
         backend = nil
-        status = "Loading \(url.lastPathComponent)…"
-        Task {
+        contextUsed = nil
+        contextSize = nil
+        tokensPerSecond = nil
+        let name = (try? GGUFMetadata.read(from: url))?.name ?? url.deletingPathExtension().lastPathComponent
+        modelState = .loading(name)
+        loading = Task {
             do {
-                backend = try await LlamaBackend.load(modelURL: url)
-                status = "\(url.lastPathComponent) · context \(backend?.contextSize ?? 0)"
-            } catch {
-                status = error.localizedDescription
-            }
-        }
-    }
-
-    func continueText() {
-        guard let backend, !isGenerating, !text.isEmpty else { return }
-        isGenerating = true
-        generation = Task {
-            defer { isGenerating = false }
-            do {
-                let parameters = SamplingParameters()
-                let tokens = try await backend.tokenize(text)
-                let window = ContextWindow.fit(prompt: tokens, contextSize: backend.contextSize, maxTokens: parameters.maxTokens)
-                var limited = parameters
-                limited.maxTokens = window.maxTokens
-                for try await event in backend.generate(prompt: window.prompt, parameters: limited) {
-                    if case .chunk(let piece, _) = event { text += piece }
-                }
+                let loaded = try await LlamaBackend.load(modelURL: url)
+                guard !Task.isCancelled else { return loaded.shutdown() }
+                backend = loaded
+                contextSize = loaded.contextSize
+                modelState = .ready(name)
+                countContext()
             } catch is CancellationError {
             } catch {
-                status = error.localizedDescription
+                modelState = .failed(error.localizedDescription)
+            }
+            loading = nil
+        }
+    }
+
+    func shutdown() {
+        stop()
+        loading?.cancel()
+        flushSave()
+        backend?.shutdown()
+        backend = nil
+    }
+
+    // MARK: Generation
+
+    func continueText() {
+        guard canContinue else { return }
+        generate(at: editor.length, generation: editor.nextGeneration, forced: nil)
+    }
+
+    func undoGeneration() {
+        guard !isGenerating else { return }
+        closeAlternatives()
+        editor.undoLastGeneration()
+    }
+
+    func retry() {
+        guard isReady, !isGenerating, canUndoGeneration else { return }
+        closeAlternatives()
+        let generationID = editor.nextGeneration
+        guard let location = editor.undoLastGeneration() else { return }
+        // A fixed seed would only repeat the same words.
+        generate(at: location, generation: generationID, forced: nil, newSeed: true)
+    }
+
+    /// Puts another token in place of a generated one and continues from there.
+    func replace(_ mark: TokenMark, with candidate: TokenCandidate) {
+        closeAlternatives()
+        guard isReady, !isGenerating, let id = editor.generation(at: mark.location) else { return }
+        editor.removeGenerated(from: mark.location)
+        guard !candidate.isEndOfText else { return }
+        let alternatives = mark.token.alternatives
+        let token = GeneratedToken(id: candidate.id, bytes: candidate.bytes,
+                                   probability: candidate.probability, alternatives: alternatives)
+        generate(at: mark.location, generation: id, forced: token)
+    }
+
+    private func generate(at location: Int, generation id: Int, forced: GeneratedToken?, newSeed: Bool = false) {
+        guard let backend else { return }
+        var parameters = settings.effectiveParameters
+        if newSeed, parameters.seed != nil { parameters.seed = Int.random(in: 0..<Int(Int32.max)) }
+        let before = editor.text(upTo: location)
+        guard !before.isEmpty else { return }
+
+        notice = nil
+        isGenerating = true
+        waitingForFirstToken = true
+        tokensPerSecond = nil
+        editor.beginGeneration(id, at: location)
+
+        generation = Task {
+            var produced = 0
+            var firstToken: Date?
+            do {
+                var prompt = try await backend.tokenize(before)
+                try Task.checkCancellation()
+                if let forced {
+                    prompt.append(forced.id)
+                    editor.append(text: String(decoding: forced.bytes, as: UTF8.self), tokens: [forced])
+                    produced = 1
+                    parameters.maxTokens -= 1
+                }
+                let window = ContextWindow.fit(prompt: prompt, contextSize: backend.contextSize,
+                                               maxTokens: max(1, parameters.maxTokens))
+                parameters.maxTokens = window.maxTokens
+                contextUsed = window.prompt.count
+                if window.prompt.count < prompt.count {
+                    notice = "The text is longer than this model can read, so it continues from the most recent part."
+                }
+                for try await event in backend.generate(prompt: window.prompt, parameters: parameters) {
+                    try Task.checkCancellation()
+                    switch event {
+                    case .chunk(let text, let tokens):
+                        waitingForFirstToken = false
+                        editor.append(text: text, tokens: tokens)
+                        produced += tokens.count
+                        contextUsed = window.prompt.count + produced
+                        if let firstToken {
+                            tokensPerSecond = Double(produced) / max(0.001, -firstToken.timeIntervalSinceNow)
+                        } else {
+                            firstToken = Date()
+                        }
+                    case .finished(let stats):
+                        if stats.tokensPerSecond > 0 { tokensPerSecond = stats.tokensPerSecond }
+                        if produced == 0 {
+                            notice = "The model had nothing to add here. Try changing the last words."
+                        }
+                    }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                if Task.isCancelled { return }
+                notice = error.localizedDescription
+            }
+            finishGeneration()
+        }
+    }
+
+    func stop() {
+        guard isGenerating else { return }
+        generation?.cancel()
+        finishGeneration()
+    }
+
+    private func finishGeneration() {
+        generation = nil
+        isGenerating = false
+        waitingForFirstToken = false
+        editor.endGeneration()
+    }
+
+    // MARK: Alternatives
+
+    private func showAlternatives(for mark: TokenMark, at rect: NSRect) {
+        closeAlternatives()
+        guard !isGenerating, !mark.token.alternatives.isEmpty else { return }
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        popover.contentViewController = NSHostingController(rootView: TokenPopover(
+            token: mark.token,
+            canChoose: isReady,
+            choose: { [weak self] in self?.replace(mark, with: $0) }
+        ))
+        popover.show(relativeTo: rect, of: editor.textView, preferredEdge: .maxY)
+        tokenPopover = popover
+    }
+
+    private func closeAlternatives() {
+        tokenPopover?.close()
+        tokenPopover = nil
+    }
+
+    // MARK: Documents
+
+    private func textChanged() {
+        closeAlternatives()
+        refreshFlags()
+        scheduleSave()
+        countContext()
+    }
+
+    private func refreshFlags() {
+        isTextEmpty = editor.text.isEmpty
+        canUndoGeneration = editor.canUndoGeneration
+    }
+
+    /// Updates the context figure in the status line while the user edits.
+    private func countContext() {
+        counting?.cancel()
+        guard let backend, !isGenerating else { return }
+        let text = editor.text
+        counting = Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            if text.isEmpty {
+                contextUsed = 0
+            } else if let tokens = try? await backend.tokenize(text), !Task.isCancelled {
+                contextUsed = tokens.count
             }
         }
     }
 
-    func stop() { generation?.cancel() }
-
-    func shutdown() {
-        generation?.cancel()
-        backend?.shutdown()
-        backend = nil
+    private func scheduleSave() {
+        saving?.cancel()
+        saving = Task {
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard !Task.isCancelled else { return }
+            saveNow()
+        }
     }
+
+    private func saveNow() {
+        history.save(TextDocument(id: documentID, created: documentCreated, content: editor.content()))
+    }
+
+    private func flushSave() {
+        saving?.cancel()
+        saveNow()
+    }
+
+    private func open(_ document: TextDocument) {
+        documentID = document.id
+        documentCreated = document.created
+        editor.load(document.content)
+        notice = nil
+        tokensPerSecond = nil
+        refreshFlags()
+        countContext()
+    }
+
+    func select(_ id: UUID) {
+        guard id != documentID, let document = history.documents.first(where: { $0.id == id }) else { return }
+        stop()
+        closeAlternatives()
+        flushSave()
+        open(document)
+    }
+
+    func newText() {
+        stop()
+        closeAlternatives()
+        flushSave()
+        showPreview = false
+        open(TextDocument())
+        editor.textView.window?.makeFirstResponder(editor.textView)
+    }
+
+    func delete(_ id: UUID) {
+        if id == documentID {
+            stop()
+            saving?.cancel()
+            history.delete(id)
+            open(history.documents.first ?? TextDocument())
+        } else {
+            history.delete(id)
+        }
+    }
+
+    /// Fills the empty box with an example opening.
+    func useOpening(_ text: String) {
+        guard !isGenerating else { return }
+        let view = editor.textView
+        view.insertText(text, replacementRange: NSRange(location: 0, length: editor.length))
+        view.window?.makeFirstResponder(view)
+    }
+
+    func export(markdown: Bool) {
+        let content = editor.text
+        guard !content.isEmpty else { return }
+        let panel = NSSavePanel()
+        let title = TextDocument(content: TextContent(text: content)).title
+        let safe = title.components(separatedBy: CharacterSet(charactersIn: "/:\\…")).joined()
+        panel.nameFieldStringValue = "\(safe.prefix(40)).\(markdown ? "md" : "txt")"
+        panel.allowedContentTypes = [markdown ? UTType(filenameExtension: "md") ?? .plainText : .plainText]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try content.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            notice = "The file could not be saved: \(error.localizedDescription)"
+        }
+    }
+}
+
+extension TokenCandidate {
+    var isEndOfText: Bool { bytes.isEmpty || bytes == Array("<|endoftext|>".utf8) }
 }

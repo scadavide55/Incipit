@@ -7,14 +7,27 @@ struct IncipitApp: App {
 
     var body: some Scene {
         Window("Incipit", id: "main") {
-            ContentView(model: delegate.model)
-                .frame(minWidth: 640, minHeight: 420)
+            MainView(model: delegate.model)
         }
+        .defaultSize(width: 900, height: 660)
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .commands { AppCommands(model: delegate.model) }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor lazy var model = AppModel()
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        // Lets screenshots be taken in both appearances without changing the system setting.
+        switch ProcessInfo.processInfo.environment["INCIPIT_APPEARANCE"] {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: break
+        }
+        #endif
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 

@@ -8,6 +8,10 @@ enum AppPaths {
         if let override = ProcessInfo.processInfo.environment["INCIPIT_HOME"] {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
+        // Tests run inside the app and must never write to the user's folder.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("IncipitTests", isDirectory: true)
+        }
         #endif
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Incipit", isDirectory: true)
