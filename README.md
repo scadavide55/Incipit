@@ -28,7 +28,7 @@ Base models continue text. They do not answer questions or follow instructions, 
 
 - A Mac with Apple Silicon.
 - macOS 14 or later.
-- Disk space and memory for the models you pick: from 140 MB to more than 20 GB.
+- Disk space and memory for the models you pick: from about 100 MB to 37 GB.
 
 ## Installation
 
