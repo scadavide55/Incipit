@@ -82,14 +82,9 @@ struct StatusLine: View {
                 ProgressView().controlSize(.small)
                 Text("Loading \(name)…")
             case .ready(let name):
-                Text(name).lineLimit(1).truncationMode(.middle)
-                if let speed = model.tokensPerSecond {
-                    Text("· \(Int(speed.rounded())) tokens/s")
-                }
-                if let used = model.contextUsed, let size = model.contextSize {
-                    Text("· \(used.formatted()) of \(size.formatted()) context")
-                        .help("How much of the text the model can see at once, in tokens")
-                }
+                Text(summary(name))
+                    .lineLimit(1)
+                    .help("Model, writing speed, and how much of the text the model can see at once (in tokens)")
             case .failed(let message):
                 Text(message).lineLimit(2)
                 Button("Choose another…") { model.chooseModel() }.buttonStyle(.link)
@@ -99,5 +94,17 @@ struct StatusLine: View {
         .foregroundStyle(.secondary)
         // Leave the middle of the bar to the buttons.
         .frame(maxWidth: 320, alignment: .leading)
+    }
+
+    /// One string, so every separator has the same space around it.
+    private func summary(_ name: String) -> String {
+        var parts = [name]
+        if let speed = model.tokensPerSecond {
+            parts.append("\(Int(speed.rounded())) tokens/s")
+        }
+        if let used = model.contextUsed, let size = model.contextSize {
+            parts.append("\(used.formatted()) of \(size.formatted()) context")
+        }
+        return parts.joined(separator: " · ")
     }
 }

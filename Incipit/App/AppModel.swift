@@ -92,7 +92,8 @@ final class AppModel {
         contextUsed = nil
         contextSize = nil
         tokensPerSecond = nil
-        let name = (try? GGUFMetadata.read(from: url))?.name ?? url.deletingPathExtension().lastPathComponent
+        let name = ModelName.tidy((try? GGUFMetadata.read(from: url))?.name
+            ?? url.deletingPathExtension().lastPathComponent)
         modelState = .loading(name)
         loading = Task {
             do {
@@ -362,4 +363,11 @@ final class AppModel {
 
 extension TokenCandidate {
     var isEndOfText: Bool { bytes.isEmpty || bytes == Array("<|endoftext|>".utf8) }
+}
+
+enum ModelName {
+    /// Model files often spell the family without its hyphen: "GPT 2 XL".
+    static func tidy(_ name: String) -> String {
+        name.replacingOccurrences(of: "(?i)\\bgpt[ _]?2\\b", with: "GPT-2", options: .regularExpression)
+    }
 }

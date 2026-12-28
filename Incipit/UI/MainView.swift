@@ -23,6 +23,12 @@ struct MainView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        // Pushes these actions to the right; the sidebar button stays on the left.
+        if #available(macOS 26, *) {
+            ToolbarSpacer(.flexible)
+        } else {
+            ToolbarItem { Spacer() }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             Toggle(isOn: $model.showPreview.animation(reduceMotion ? nil : .spring(duration: 0.3))) {
                 Label("Markdown Preview", systemImage: "eye")

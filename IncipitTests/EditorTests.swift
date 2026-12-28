@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 @testable import Incipit
 
 final class TokenSpanTests: XCTestCase {
@@ -103,5 +104,57 @@ final class ContextAndMarkdownTests: XCTestCase {
             .item(marker: "•", indent: 0, text: "a"), .item(marker: "2.", indent: 0, text: "b"),
             .quote("q"), .code("code"), .rule,
         ])
+    }
+}
+
+final class InterfaceTextTests: XCTestCase {
+    func testOpeningsEndWithoutPunctuation() {
+        for opening in ExampleOpenings.all {
+            XCTAssertEqual(opening.last?.isLetter, true, opening)
+        }
+    }
+
+    func testModelNames() {
+        XCTAssertEqual(ModelName.tidy("GPT 2 XL"), "GPT-2 XL")
+        XCTAssertEqual(ModelName.tidy("gpt2-medium"), "GPT-2-medium")
+        XCTAssertEqual(ModelName.tidy("SmolLM2 1.7B"), "SmolLM2 1.7B")
+    }
+
+    func testSpaceSymbolOnlyWhereItSaysSomething() {
+        XCTAssertEqual(TokenLabel(" wave"), TokenLabel(mark: "", word: "wave"))
+        XCTAssertEqual(TokenLabel(","), TokenLabel(mark: "␣", word: ","))
+        XCTAssertEqual(TokenLabel(" "), TokenLabel(mark: "", word: "␣"))
+        XCTAssertEqual(TokenLabel("\n\n"), TokenLabel(mark: "", word: "↵↵"))
+    }
+}
+
+private extension TokenLabel {
+    init(mark: String, word: String) {
+        self.init(" ")
+        self.mark = mark
+        self.word = word
+    }
+}
+
+@MainActor
+final class ToolbarTests: XCTestCase {
+    /// Tooltips cannot be seen in a screenshot, so read them from the window.
+    func testToolbarItemsHaveTooltips() async throws {
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        let toolbar = try XCTUnwrap(NSApp.windows.compactMap(\.toolbar).first)
+        var report: [String] = []
+        for item in toolbar.items {
+            var tips = [item.toolTip]
+            var queue = item.view.map { [$0] } ?? []
+            while let view = queue.popLast() {
+                tips.append(view.toolTip)
+                queue += view.subviews
+            }
+            report.append("\(item.itemIdentifier.rawValue) x=\(Int(item.view?.convert(item.view!.bounds, to: nil).minX ?? -1)) tip=\(tips.compactMap { $0 }.first ?? "-")")
+        }
+        // Spacers and split view separators are not buttons.
+        let buttons = report.filter { !$0.contains("FlexibleSpace") && !$0.contains("Separator") }
+        XCTAssertGreaterThanOrEqual(buttons.count, 4)
+        XCTAssertTrue(buttons.allSatisfy { !$0.hasSuffix("tip=-") }, report.joined(separator: "\n"))
     }
 }

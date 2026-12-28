@@ -7,29 +7,35 @@ struct TokenPopover: View {
     let choose: (TokenCandidate) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let largest = token.alternatives.map(\.probability).max() ?? 1
+        VStack(alignment: .leading, spacing: 1) {
             Text("Other words the model considered")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 8)
                 .padding(.bottom, 4)
             ForEach(token.alternatives, id: \.self) { candidate in
-                Row(candidate: candidate, isCurrent: candidate.id == token.id,
+                Row(candidate: candidate, share: candidate.probability / max(largest, .leastNonzeroMagnitude),
+                    isCurrent: candidate.id == token.id,
                     isEnabled: canChoose && candidate.id != token.id && String(bytes: candidate.bytes, encoding: .utf8) != nil) {
                     choose(candidate)
                 }
             }
         }
         .padding(10)
-        .frame(width: 280)
+        .frame(width: 320)
     }
 
     private struct Row: View {
         let candidate: TokenCandidate
+        /// Length of the bar, relative to the most likely candidate.
+        let share: Double
         let isCurrent: Bool
         let isEnabled: Bool
         let action: () -> Void
         @State private var hovering = false
+
+        private static let barWidth: CGFloat = 100
 
         var body: some View {
             Button(action: action) {
@@ -38,44 +44,72 @@ struct TokenPopover: View {
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(Color.accentColor)
                         .opacity(isCurrent ? 1 : 0)
-                    Text(label)
+                    label
                         .font(.system(.body, design: .serif))
                         .lineLimit(1)
-                    Spacer()
+                    Spacer(minLength: 4)
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.quaternary)
+                        Capsule().fill(Color.accentColor)
+                            .frame(width: max(2, Self.barWidth * share))
+                    }
+                    .frame(width: Self.barWidth, height: 6)
                     Text(percentage)
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(alignment: .leading) {
-                    GeometryReader { space in
-                        RoundedRectangle(cornerRadius: 5)
-                            .fill(Color.accentColor.opacity(hovering && isEnabled ? 0.55 : 0.3))
-                            .frame(width: max(4, space.size.width * min(1, candidate.probability)))
-                    }
-                }
+                .background(Color.accentColor.opacity(hovering && isEnabled ? 0.18 : 0),
+                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // Not `.disabled`: that would dim the chosen word and its bar.
             .allowsHitTesting(isEnabled)
             .onHover { hovering = $0 }
-            .accessibilityLabel("\(label), \(percentage)")
+            .accessibilityLabel("\(spokenName), \(percentage)")
             .accessibilityAddTraits(isCurrent ? .isSelected : [])
         }
 
-        /// Spaces and line breaks are made visible, or the words would look alike.
-        private var label: String {
+        private var label: Text {
+            if candidate.isEndOfText { return Text("End of text").italic() }
+            guard let text = String(bytes: candidate.bytes, encoding: .utf8) else {
+                return Text("Part of a character").italic()
+            }
+            let shown = TokenLabel(text)
+            return Text(shown.mark).foregroundColor(.secondary) + Text(shown.word)
+        }
+
+        private var spokenName: String {
             if candidate.isEndOfText { return "End of text" }
-            guard let text = String(bytes: candidate.bytes, encoding: .utf8) else { return "Part of a character" }
-            return text.replacingOccurrences(of: " ", with: "␣")
-                .replacingOccurrences(of: "\n", with: "↵")
-                .replacingOccurrences(of: "\t", with: "⇥")
+            return String(bytes: candidate.bytes, encoding: .utf8) ?? "Part of a character"
         }
 
         private var percentage: String {
             let value = candidate.probability * 100
             return value < 0.1 ? "<0.1%" : String(format: "%.1f%%", value)
+        }
+    }
+}
+
+/// How one token is written in the list of alternatives.
+struct TokenLabel: Equatable {
+    /// The space symbol, shown only when the token has no leading space.
+    var mark = ""
+    var word: String
+
+    init(_ text: String) {
+        let visible = { (string: Substring) in
+            string.replacingOccurrences(of: "\n", with: "↵").replacingOccurrences(of: "\t", with: "⇥")
+        }
+        if text.allSatisfy(\.isWhitespace) {
+            word = visible(text[...]).replacingOccurrences(of: " ", with: "␣")
+        } else if text.hasPrefix(" ") {
+            word = visible(text.dropFirst())
+        } else {
+            mark = "␣"
+            word = visible(text[...])
         }
     }
 }
