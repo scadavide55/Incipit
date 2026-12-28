@@ -3,6 +3,7 @@ import SwiftUI
 struct HistorySidebar: View {
     @Bindable var model: AppModel
     @State private var pendingDelete: TextDocument?
+    @State private var showDeleted = false
 
     var body: some View {
         List(selection: Binding(
@@ -24,9 +25,14 @@ struct HistorySidebar: View {
                     }
                 }
             }
+            if !model.history.recentlyDeleted.isEmpty {
+                Section("Recently Deleted", isExpanded: $showDeleted) {
+                    ForEach(model.history.recentlyDeleted) { deletedRow($0) }
+                }
+            }
         }
         .overlay {
-            if model.history.documents.isEmpty {
+            if model.history.documents.isEmpty && model.history.recentlyDeleted.isEmpty {
                 Text("Your texts are saved here as you write.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -56,7 +62,28 @@ struct HistorySidebar: View {
                 pendingDelete = nil
             }
         } message: {
-            Text("This text will be removed from your history. This cannot be undone.")
+            Text("It moves to Recently Deleted, where you can restore it for \(HistoryStore.daysKept) days.")
+        }
+    }
+
+    private func deletedRow(_ document: TextDocument) -> some View {
+        let days = model.history.daysLeft(document)
+        return HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(document.title).lineLimit(1)
+                Text(days == 1 ? "1 day left" : "\(days) days left")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button("Restore") { model.restore(document.id) }
+                .controlSize(.small)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.vertical, 2)
+        .selectionDisabled()
+        .contextMenu {
+            Button("Restore") { model.restore(document.id) }
         }
     }
 }

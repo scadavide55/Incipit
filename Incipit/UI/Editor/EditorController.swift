@@ -39,6 +39,14 @@ final class EditorController: NSObject, NSTextViewDelegate {
     var onChange: (() -> Void)?
     var onTokenClick: ((TokenMark, NSRect) -> Void)?
     var onEscape: (() -> Bool)?
+    /// The whole text was removed or written over. Carries what it said before.
+    var onClear: ((TextContent) -> Void)?
+
+    /// The text as it was before the removing now going on began.
+    private var beforeRemoval: TextContent?
+    /// Set when one edit writes over everything.
+    private var writtenOver: TextContent?
+    private var beforeUndo: TextContent?
 
     private var session: Session?
     private var frames: Timer?
@@ -85,6 +93,15 @@ final class EditorController: NSObject, NSTextViewDelegate {
             MainActor.assumeIsolated { self?.userScrolled() }
         }
 
+        // Undo and Redo change the text without telling the delegate.
+        let center = NotificationCenter.default
+        for name in [Notification.Name.NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange] {
+            center.addObserver(self, selector: #selector(willUndo), name: name, object: nil)
+        }
+        for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            center.addObserver(self, selector: #selector(didUndo), name: name, object: nil)
+        }
+
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true
         scrollView.drawsBackground = false
@@ -129,6 +146,7 @@ final class EditorController: NSObject, NSTextViewDelegate {
     func load(_ content: TextContent) {
         stopAnimating()
         session = nil
+        beforeRemoval = nil
         textView.isEditable = true
         let string = NSMutableAttributedString(string: content.text, attributes: baseAttributes)
         let whole = NSRange(location: 0, length: string.length)
@@ -421,8 +439,10 @@ final class EditorController: NSObject, NSTextViewDelegate {
         guard let storage = textView.textStorage, !ranges.isEmpty else { return }
         let before = NSAttributedString(attributedString: storage)
         storage.beginEditing()
+        let saved = content()
         for range in ranges.reversed() { storage.deleteCharacters(in: range) }
         storage.endEditing()
+        reportIfBlank(saved)
         textView.setSelectedRange(NSRange(location: ranges[0].location, length: 0))
         textView.undoManager?.removeAllActions()
         registerUndo(restoring: before, name: name)
@@ -453,11 +473,60 @@ final class EditorController: NSObject, NSTextViewDelegate {
         if let replacementString, !restoring {
             typedRange = NSRange(location: range.location, length: (replacementString as NSString).length)
         }
+        if let replacementString, !restoring { watchRemoval(of: range, replacement: replacementString) }
         return true
+    }
+
+    /// Remembers what an edit is about to remove, so that emptying the box or writing
+    /// over all of it never loses the text.
+    private func watchRemoval(of range: NSRange, replacement: String) {
+        // An accent or an input method still being composed replaces its own text.
+        guard !textView.hasMarkedText() else { return }
+        let added = (replacement as NSString).length
+        let everything = range.length > 0 && range.length == length
+        if added < range.length {
+            if beforeRemoval == nil { beforeRemoval = content() }
+        } else if !everything {
+            beforeRemoval = nil
+        }
+        if everything && added > 0 && !replacement.hasPrefix(textView.string) {
+            writtenOver = beforeRemoval ?? content()
+            beforeRemoval = nil
+        }
+    }
+
+    private var isBlank: Bool { textView.string.allSatisfy(\.isWhitespace) }
+
+    /// For changes made by the app, which do not pass through the delegate.
+    private func reportIfBlank(_ saved: TextContent) {
+        guard isBlank else { return }
+        // The user may already have been removing text: keep what was there first.
+        let before = beforeRemoval ?? saved
+        beforeRemoval = nil
+        onClear?(before)
     }
 
     func textDidChange(_ notification: Notification) {
         markAsTyped()
+        let restoring = textView.undoManager?.isUndoing == true || textView.undoManager?.isRedoing == true
+        if !restoring, let before = writtenOver ?? (isBlank ? beforeRemoval : nil) {
+            writtenOver = nil
+            beforeRemoval = nil
+            onClear?(before)
+        }
+        if session == nil { onChange?() }
+    }
+
+    @objc private func willUndo(_ notification: Notification) {
+        guard notification.object as AnyObject === textView.undoManager else { return }
+        beforeUndo = content()
+    }
+
+    @objc private func didUndo(_ notification: Notification) {
+        guard notification.object as AnyObject === textView.undoManager, let before = beforeUndo else { return }
+        beforeUndo = nil
+        beforeRemoval = nil
+        if isBlank && !before.text.isEmpty { onClear?(before) }
         if session == nil { onChange?() }
     }
 

@@ -2,6 +2,22 @@ import SwiftUI
 import AppKit
 
 @main
+enum Launch {
+    /// Held for as long as the app runs.
+    private static var lock: InstanceLock?
+
+    static func main() {
+        // The test host runs inside the app and uses its own folder.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            guard let held = InstanceLock(folder: AppPaths.support) else {
+                InstanceLock.handOver(folder: AppPaths.support)
+            }
+            lock = held
+        }
+        IncipitApp.main()
+    }
+}
+
 struct IncipitApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
@@ -37,6 +53,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         default: break
         }
         #endif
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(comeToFront), name: InstanceLock.showRequest,
+            object: InstanceLock.name(of: AppPaths.support), suspensionBehavior: .deliverImmediately)
+    }
+
+    /// A second copy was opened on the same data.
+    @MainActor @objc private func comeToFront() {
+        NSApp.activate()
+        let window = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }
+        window?.deminiaturize(nil)
+        window?.makeKeyAndOrderFront(nil)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

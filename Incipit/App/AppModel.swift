@@ -26,7 +26,7 @@ struct TokenSelection: Equatable {
 @Observable
 final class AppModel {
     let settings = Settings()
-    let history = HistoryStore()
+    let history: HistoryStore
     let catalog = Catalog.bundled
     let hardware = Hardware.current
     let store: ModelStore
@@ -63,24 +63,28 @@ final class AppModel {
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var counting: Task<Void, Never>?
     @ObservationIgnored private var documentCreated = Date()
+    /// Texts emptied in this session, so that Undo goes back to the same one.
+    @ObservationIgnored private var cleared: [TextDocument] = []
     @ObservationIgnored private var tokenPopover: NSPopover?
 
     var isReady: Bool { if case .ready = modelState { true } else { false } }
     var canContinue: Bool { isReady && !isGenerating && !isTextEmpty }
 
-    init() {
+    init(history: HistoryStore? = nil) {
+        self.history = history ?? HistoryStore()
         let store = ModelStore()
         self.store = store
         downloads = DownloadManager(store: store, catalog: Catalog.bundled)
         downloads.onInstalled = { [weak self] in self?.downloadFinished($0) }
         editor.onChange = { [weak self] in self?.textChanged() }
+        editor.onClear = { [weak self] in self?.textCleared($0) }
         editor.onTokenClick = { [weak self] in self?.showAlternatives(for: $0, at: $1) }
         editor.onEscape = { [weak self] in
             guard let self, isGenerating else { return false }
             stop()
             return true
         }
-        if let latest = history.documents.first { open(latest) }
+        if let latest = self.history.documents.first { open(latest) }
     }
 
     // MARK: Model
@@ -354,7 +358,24 @@ final class AppModel {
 
     // MARK: Documents
 
+    /// The user removed the whole text. What it said stays in history, and what
+    /// comes next is a new text.
+    private func textCleared(_ before: TextContent) {
+        let previous = TextDocument(id: documentID, created: documentCreated, content: before)
+        guard !previous.isEmpty else { return }
+        saving?.cancel()
+        history.save(previous)
+        cleared.append(previous)
+        documentID = UUID()
+        documentCreated = Date()
+    }
+
     private func textChanged() {
+        if let index = cleared.lastIndex(where: { $0.content.text == editor.text }) {
+            let restored = cleared.remove(at: index)
+            documentID = restored.id
+            documentCreated = restored.created
+        }
         closeAlternatives()
         refreshFlags()
         scheduleSave()
@@ -427,15 +448,22 @@ final class AppModel {
         editor.textView.window?.makeFirstResponder(editor.textView)
     }
 
+    /// Moves a text to Recently Deleted.
     func delete(_ id: UUID) {
+        cleared.removeAll { $0.id == id }
         if id == documentID {
             stop()
-            saving?.cancel()
+            flushSave()
             history.delete(id)
             open(history.documents.first ?? TextDocument())
         } else {
             history.delete(id)
         }
+    }
+
+    func restore(_ id: UUID) {
+        history.restore(id)
+        select(id)
     }
 
     /// Fills the empty box with an example opening.

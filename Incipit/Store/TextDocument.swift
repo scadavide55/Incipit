@@ -25,6 +25,8 @@ struct TextDocument: Codable, Identifiable, Equatable {
     var created = Date()
     var modified = Date()
     var content = TextContent()
+    /// Set while the text sits in Recently Deleted.
+    var deleted: Date?
 
     var title: String {
         let line = content.text.split(whereSeparator: \.isNewline)
