@@ -115,7 +115,8 @@ struct LibraryView: View {
 
     private func speed(_ entry: CatalogModel) -> Double {
         let variant = entry.variants[0]
-        if let measured = model.store.measuredSpeeds[entry.key(for: variant)] { return measured }
+        let key = model.store.model(entry, variant)?.id ?? entry.key(for: variant)
+        if let measured = model.store.measuredSpeeds[key] { return measured }
         if fit(entry, variant) == .tooBig { return 0 }
         return Estimate.speed(weights: variant.size, activeFraction: entry.activeFraction,
                               hardware: model.hardware) ?? 0

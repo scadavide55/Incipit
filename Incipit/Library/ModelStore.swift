@@ -6,7 +6,7 @@ struct InstalledModel: Codable, Identifiable, Hashable {
     let id: String
     var catalogID: String?
     var quant: String?
-    let name: String
+    var name: String
     let format: ModelFormat
     /// Set for models added from disk, which stay where they are.
     var externalPath: String?
@@ -34,6 +34,7 @@ final class ModelStore {
 
     let folder: URL
     private let support: URL
+    private let catalog: Catalog
     private(set) var installed: [InstalledModel] = []
     /// Tokens per second seen on this Mac, by model.
     private(set) var measuredSpeeds: [String: Double] = [:]
@@ -41,8 +42,9 @@ final class ModelStore {
     private var externalFile: URL { support.appendingPathComponent("library.json") }
     private var speedFile: URL { support.appendingPathComponent("speeds.json") }
 
-    init(support: URL = AppPaths.support) {
+    init(support: URL = AppPaths.support, catalog: Catalog = .bundled) {
         self.support = support
+        self.catalog = catalog
         folder = support.appendingPathComponent("Models", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         measuredSpeeds = read([String: Double].self, from: speedFile) ?? [:]
@@ -50,6 +52,31 @@ final class ModelStore {
     }
 
     func model(_ id: String) -> InstalledModel? { installed.first { $0.id == id } }
+
+    /// The catalog model in that size, whether it was downloaded or added from disk.
+    func model(_ entry: CatalogModel, _ variant: ModelVariant) -> InstalledModel? {
+        model(entry.key(for: variant)) ?? installed.first {
+            $0.catalogID == entry.id && $0.quant == variant.quant && exists($0)
+        }
+    }
+
+    /// A file added from disk that is the very one the catalog offers gets its name
+    /// and counts as that model. Same length to the byte and same shape is enough:
+    /// hashing gigabytes on every start would not be.
+    private func recognized(_ model: InstalledModel) -> InstalledModel {
+        for entry in catalog.models {
+            for variant in entry.variants where variant.files.count == 1 {
+                if variant.size == model.size && entry.traits == model.traits {
+                    var match = model
+                    match.catalogID = entry.id
+                    match.quant = variant.quant
+                    match.name = entry.name
+                    return match
+                }
+            }
+        }
+        return model
+    }
 
     func url(of model: InstalledModel) -> URL { model.url(modelsFolder: folder) }
 
@@ -67,7 +94,7 @@ final class ModelStore {
             guard let model = read(InstalledModel.self, from: manifest), exists(model) else { return nil }
             return model
         }
-        found += read([InstalledModel].self, from: externalFile) ?? []
+        found += (read([InstalledModel].self, from: externalFile) ?? []).map(recognized)
         installed = found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
@@ -98,7 +125,7 @@ final class ModelStore {
         let model = try ModelImport.inspect(url)
         saveExternal(installed.filter(\.isExternal) + [model])
         refresh()
-        return model
+        return self.model(model.id) ?? model
     }
 
     func recordSpeed(_ tokensPerSecond: Double, for id: String) {

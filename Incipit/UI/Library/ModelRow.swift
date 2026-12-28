@@ -12,8 +12,7 @@ struct ModelRow: View {
     private var variant: ModelVariant {
         if let chosenQuant { return entry.variant(for: chosenQuant) }
         let active = entry.variants.first { candidate in
-            let key = entry.key(for: candidate)
-            return model.store.model(key) != nil || model.downloads.job(key) != nil
+            model.store.model(entry, candidate) != nil || model.downloads.job(entry.key(for: candidate)) != nil
         }
         return active ?? entry.variants[0]
     }
@@ -47,7 +46,8 @@ struct ModelRow: View {
             .foregroundStyle(.secondary)
             .help(entry.licenseNote ?? "")
             HStack(spacing: 12) {
-                CompatibilityLine(model: model, key: key, size: variant.size, traits: entry.traits)
+                CompatibilityLine(model: model, key: model.store.model(entry, variant)?.id ?? key,
+                                  size: variant.size, traits: entry.traits)
                 Spacer(minLength: 8)
                 if entry.variants.count > 1 { otherSizes }
             }
@@ -76,7 +76,7 @@ struct ModelRow: View {
 
     @ViewBuilder
     private var action: some View {
-        if let installed = model.store.model(key) {
+        if let installed = model.store.model(entry, variant) {
             if model.loadedModel?.id == installed.id {
                 Label("In use", systemImage: "checkmark")
                     .foregroundStyle(.secondary)

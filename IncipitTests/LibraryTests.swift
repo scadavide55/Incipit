@@ -351,3 +351,21 @@ final class DownloadTests: XCTestCase {
         XCTAssertTrue(failure?.contains("could not be reached") == true, failure ?? "")
     }
 }
+
+@MainActor
+final class RecognitionTests: XCTestCase {
+    /// The user's own copy of a catalog file shows up as that model.
+    func testAnAddedCatalogFileIsRecognized() throws {
+        let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("gpt2/gpt2-xl.gguf")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: file.path), "No GPT-2 XL on this Mac")
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: support) }
+        let store = ModelStore(support: support)
+        let added = try store.add(file)
+        XCTAssertEqual(added.catalogID, "gpt2-xl")
+        XCTAssertEqual(added.name, "GPT-2 XL")
+        let entry = try XCTUnwrap(Catalog.bundled.model("gpt2-xl"))
+        XCTAssertEqual(store.model(entry, entry.variants[0])?.id, added.id)
+        XCTAssertTrue(added.isExternal)
+    }
+}
