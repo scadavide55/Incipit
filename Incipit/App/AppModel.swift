@@ -107,7 +107,8 @@ final class AppModel {
     func chooseModel() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "gguf") ?? .data]
-        panel.message = "Choose a model file ending in .gguf"
+        panel.canChooseDirectories = true
+        panel.message = "Choose a model file ending in .gguf, or an MLX model folder"
         panel.prompt = "Add Model"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         addModel(from: url)
@@ -142,10 +143,14 @@ final class AppModel {
         let name = model.name
         let url = store.url(of: model)
         let limit = settings.contextLimit
+        let format = model.format
         modelState = .loading(name)
         loading = Task {
             do {
-                let loaded = try await LlamaBackend.load(modelURL: url, contextLimit: limit)
+                let loaded: TextBackend = switch format {
+                case .gguf: try await LlamaBackend.load(modelURL: url, contextLimit: limit)
+                case .mlx: try await MLXBackend.load(folder: url, contextLimit: limit)
+                }
                 guard !Task.isCancelled else { return loaded.shutdown() }
                 backend = loaded
                 contextSize = loaded.contextSize

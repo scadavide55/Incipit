@@ -22,15 +22,13 @@ enum ModelImport {
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             throw BackendError("“\(url.lastPathComponent)” could not be found.")
         }
-        if isDirectory.boolValue {
-            throw BackendError("“\(url.lastPathComponent)” is a folder. Choose a model file ending in .gguf.")
-        }
+        if isDirectory.boolValue { return try inspectMLXFolder(url) }
         return try inspectGGUF(url)
     }
 
     private static func inspectGGUF(_ url: URL) throws -> InstalledModel {
         guard url.pathExtension.lowercased() == "gguf" else {
-            throw BackendError("Incipit reads model files ending in .gguf. “\(url.lastPathComponent)” is a different kind of file.")
+            throw BackendError("Incipit reads model files ending in .gguf and MLX model folders. “\(url.lastPathComponent)” is a different kind of file.")
         }
         let metadata = try GGUFMetadata.read(from: url)
         if metadata.architecture == "clip" {

@@ -38,6 +38,8 @@ final class MLXBackend: TextBackend, @unchecked Sendable {
     }
 
     static func load(folder: URL, contextLimit: Int = Estimate.defaultContext) async throws -> MLXBackend {
+        // The weight files are not found through a link to a folder.
+        let folder = folder.resolvingSymlinksInPath()
         let info = try MLXModelInfo(folder: folder)
         let engine = MLXEngine()
         do {
@@ -53,6 +55,11 @@ final class MLXBackend: TextBackend, @unchecked Sendable {
 
     func tokenize(_ text: String) async throws -> [Int] {
         try await engine.tokenize(text)
+    }
+
+    /// The model's raw scores for the token that would follow `prompt`.
+    func logits(after prompt: [Int]) async throws -> [Float] {
+        try await engine.logits(after: prompt)
     }
 
     func generate(prompt: [Int], parameters: SamplingParameters) -> AsyncThrowingStream<GenerationEvent, Error> {
@@ -81,12 +88,15 @@ private actor MLXEngine {
     private var endTokens: Set<Int> = []
 
     func load(folder: URL, info: MLXModelInfo) async throws {
-        GPTModel.register()
+        // By default MLX rounds 32-bit matrix products to lower precision on recent
+        // chips, which moves GPT-2's scores away from the reference.
+        setenv("MLX_ENABLE_TF32", "0", 0)
+        await GPTModel.register()
         let configuration = try Data(contentsOf: folder.appendingPathComponent("config.json"))
         let base = try JSONDecoder().decode(BaseConfiguration.self, from: configuration)
         let model: any LanguageModel
         do {
-            model = try LLMTypeRegistry.shared.createModel(configuration: configuration, modelType: info.modelType)
+            model = try await LLMTypeRegistry.shared.createModel(configuration: configuration, modelType: info.modelType)
         } catch ModelFactoryError.unsupportedModelType {
             throw BackendError("This model is a “\(info.modelType)” model, a kind Incipit cannot run.")
         }
@@ -110,6 +120,12 @@ private actor MLXEngine {
     func tokenize(_ text: String) async throws -> [Int] {
         guard let codec else { return [] }
         return try await codec.encode(text)
+    }
+
+    func logits(after prompt: [Int]) throws -> [Float] {
+        guard let model, !prompt.isEmpty else { return [] }
+        var state: LMOutput.State?
+        return try withError { try scores(prompt, model: model, cache: model.newCache(parameters: nil), state: &state) }
     }
 
     /// The scores for every token after `tokens`.

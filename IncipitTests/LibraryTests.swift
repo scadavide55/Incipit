@@ -69,7 +69,7 @@ final class CatalogTests: XCTestCase {
     func testEveryEntryIsUsable() {
         let catalog = Catalog.bundled
         XCTAssertEqual(Set(catalog.models.map(\.id)).count, catalog.models.count)
-        XCTAssertEqual(catalog.visible.count, 20)
+        XCTAssertEqual(catalog.visible.count, 22)
         XCTAssertEqual(catalog.models.filter { $0.recommended == true }.map(\.id), ["gpt2-xl"])
         for model in catalog.models {
             XCTAssertFalse(model.name.localizedCaseInsensitiveContains("instruct"), model.id)

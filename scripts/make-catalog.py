@@ -39,13 +39,12 @@ def mlx(id, group, name, repo, summary, **extra):
 
 MODELS = [
     mlx("gpt1-mlx", "classics", "GPT-1", "openai-community/openai-gpt",
-        "The first GPT, from 2018. Writes in lowercase and remembers very little. A piece of history.",
-        enabled=False),
+        "The first GPT, from 2018. Writes in lowercase and remembers very little. A piece of history."),
     gguf("gpt2-small", "classics", "GPT-2 Small", "rgerganov/gpt-2-gguf", "gpt2-small-{}.gguf", ["f16"],
          "The smallest GPT-2. Very fast, and loses the thread quickly.",
          license="mit", licenseNote="License of OpenAI's original GPT-2 release; the converted file states none."),
     mlx("gpt2-small-mlx", "classics", "GPT-2 Small (MLX)", "openai-community/gpt2",
-        "The smallest GPT-2, run with Apple's MLX instead of llama.cpp.", enabled=False),
+        "The smallest GPT-2, run with Apple's MLX instead of llama.cpp."),
     gguf("gpt2-medium", "classics", "GPT-2 Medium", "mradermacher/gpt2-medium-GGUF",
          "gpt2-medium.{}.gguf", ["Q8_0"], "A step up from Small, still very quick."),
     gguf("gpt2-large", "classics", "GPT-2 Large", "Alcoft/gpt2-large-GGUF",

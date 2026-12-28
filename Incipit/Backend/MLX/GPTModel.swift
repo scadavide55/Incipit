@@ -5,9 +5,9 @@ import MLXLMCommon
 import MLXNN
 
 // GPT-2 and GPT-1 for mlx-swift-lm, which ships neither. The structure follows
-// mlx_lm/models/gpt2 in Python mlx-lm. GPT-1 differs in three ways: each block
-// normalizes after adding (not before), there is no final normalization, and the
-// activation is the exact GELU.
+// mlx_lm/models/gpt2 in Python mlx-lm. GPT-1 differs in two ways: each block
+// normalizes after adding (not before), and there is no final normalization.
+// Both use the tanh form of GELU, as Hugging Face transformers does.
 
 struct GPTConfiguration: Decodable {
     let modelType: String
@@ -64,21 +64,17 @@ private final class GPTAttention: Module {
 }
 
 private final class GPTFeedForward: Module {
-    let exactGELU: Bool
-
     @ModuleInfo(key: "c_fc") var expand: Linear
     @ModuleInfo(key: "c_proj") var contract: Linear
 
     init(_ configuration: GPTConfiguration) {
         let size = configuration.embeddingSize
-        exactGELU = configuration.isFirstGeneration
         _expand.wrappedValue = Linear(size, 4 * size)
         _contract.wrappedValue = Linear(4 * size, size)
     }
 
     func callAsFunction(_ x: MLXArray) -> MLXArray {
-        let widened = expand(x)
-        return contract(exactGELU ? gelu(widened) : geluApproximate(widened))
+        contract(geluApproximate(expand(x)))
     }
 }
 
@@ -167,9 +163,9 @@ final class GPTModel: Module, LLMModel, KVCacheDimensionProvider {
     }
 
     /// Makes `gpt2` and `openai-gpt` known to mlx-swift-lm. Safe to call again.
-    static func register() {
+    static func register() async {
         for type in ["gpt2", "openai-gpt"] {
-            LLMTypeRegistry.shared.registerModelType(type) { data in
+            await LLMTypeRegistry.shared.registerModelType(type) { data in
                 GPTModel(try JSONDecoder().decode(GPTConfiguration.self, from: data))
             }
         }

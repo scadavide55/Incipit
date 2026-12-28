@@ -26,7 +26,7 @@ struct InstalledList: View {
                         Divider()
                     }
                     if model.store.installed.isEmpty && model.downloads.jobs.isEmpty {
-                        Text("No models yet. Download one under Discover, or drop a .gguf file on this window.")
+                        Text("No models yet. Download one under Discover, or drop a .gguf file or MLX folder on this window.")
                             .foregroundStyle(.secondary)
                             .padding(.top, 40)
                             .frame(maxWidth: .infinity)
