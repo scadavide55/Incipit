@@ -6,6 +6,9 @@ struct GGUFMetadata: Sendable {
     let name: String?
     let contextLength: Int?
     let parameterCount: Int
+    /// Number of files a large model is split into; 1 for a single file.
+    let splitCount: Int
+    let traits: ModelTraits
 
     static func read(from url: URL) throws -> GGUFMetadata {
         let data: Data
@@ -56,11 +59,37 @@ struct GGUFMetadata: Sendable {
                 architecture: architecture,
                 name: strings["general.name"],
                 contextLength: numbers["\(architecture).context_length"],
-                parameterCount: parameters
+                parameterCount: parameters,
+                splitCount: numbers["split.count"] ?? 1,
+                traits: traits(architecture: architecture, numbers: numbers, parameters: parameters)
             )
         } catch is Reader.OutOfBounds {
             throw damaged
         }
+    }
+
+    private static func traits(architecture: String, numbers: [String: Int], parameters: Int) -> ModelTraits {
+        func value(_ key: String) -> Int? { numbers["\(architecture).\(key)"] }
+        let layers = value("block_count") ?? 32
+        let heads = max(1, value("attention.head_count") ?? 32)
+        let width = value("embedding_length") ?? 4096
+        var active = 1.0
+        if let experts = value("expert_count"), let used = value("expert_used_count"), experts > 0, used > 0,
+           let forward = value("expert_feed_forward_length"), parameters > 0 {
+            let expertWeights = Double(layers) * Double(experts) * 3 * Double(width) * Double(forward)
+            active = (Double(parameters) - expertWeights * (1 - Double(used) / Double(experts))) / Double(parameters)
+        }
+        // Hybrid models keep a growing cache only in some layers.
+        let interval = max(1, value("full_attention_interval") ?? 1)
+        return ModelTraits(
+            architecture: architecture,
+            contextLength: value("context_length") ?? 2048,
+            cacheLayers: layers / interval,
+            cacheHeads: value("attention.head_count_kv") ?? heads,
+            keyLength: value("attention.key_length") ?? width / heads,
+            valueLength: value("attention.value_length") ?? width / heads,
+            activeFraction: min(1, max(0.01, active))
+        )
     }
 
     private struct Reader {

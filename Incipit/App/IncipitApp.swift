@@ -12,6 +12,12 @@ struct IncipitApp: App {
         .defaultSize(width: 900, height: 660)
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands { AppCommands(model: delegate.model) }
+
+        Window("Library", id: LibraryView.windowID) {
+            LibraryView(model: delegate.model)
+        }
+        .defaultSize(width: 720, height: 640)
+        .keyboardShortcut("l")
     }
 }
 

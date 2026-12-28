@@ -46,6 +46,7 @@ struct SettingsInspector: View {
                            "Drops words far less likely than the best one.")
                     slider("Repetition penalty", $settings.parameters.repetitionPenalty, 1...1.5, 0.01,
                            "Above 1, recently used words become less likely.")
+                    contextPicker
                     number("Max tokens", $settings.parameters.maxTokens, 1...2048,
                            "How much one Continue can write. A token is about three quarters of a word.")
                     seed
@@ -120,6 +121,15 @@ struct SettingsInspector: View {
                 }
             }
             explained(help)
+        }
+    }
+
+    private var contextPicker: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Picker("Context", selection: $settings.contextLimit) {
+                ForEach(Estimate.contextChoices, id: \.self) { Text(Format.context($0)).tag($0) }
+            }
+            explained("How much of the text the model can see, in tokens. More uses more memory. Models that allow less use their own maximum.")
         }
     }
 

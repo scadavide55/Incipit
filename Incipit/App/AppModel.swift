@@ -27,9 +27,18 @@ struct TokenSelection: Equatable {
 final class AppModel {
     let settings = Settings()
     let history = HistoryStore()
+    let catalog = Catalog.bundled
+    let hardware = Hardware.current
+    let store: ModelStore
+    let downloads: DownloadManager
+    let setup = SetupGuide()
     @ObservationIgnored let editor = EditorController()
 
     private(set) var modelState: ModelState = .none
+    /// The model that is loaded or loading.
+    private(set) var loadedModel: InstalledModel?
+    /// Why a file the user chose could not be added.
+    var importProblem: String?
     private(set) var isGenerating = false
     private(set) var waitingForFirstToken = false
     private(set) var tokensPerSecond: Double?
@@ -56,6 +65,10 @@ final class AppModel {
     var canContinue: Bool { isReady && !isGenerating && !isTextEmpty }
 
     init() {
+        let store = ModelStore()
+        self.store = store
+        downloads = DownloadManager(store: store, catalog: Catalog.bundled)
+        downloads.onInstalled = { [weak self] in self?.downloadFinished($0) }
         editor.onChange = { [weak self] in self?.textChanged() }
         editor.onTokenClick = { [weak self] in self?.showAlternatives(for: $0, at: $1) }
         editor.onEscape = { [weak self] in
@@ -68,46 +81,110 @@ final class AppModel {
 
     // MARK: Model
 
-    func loadSavedModel() {
-        guard backend == nil, loading == nil,
-              ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
-              let path = UserDefaults.standard.string(forKey: "modelPath") else { return }
-        load(URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
+    private static var isTesting: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+
+    /// Loads the last model used and continues unfinished downloads.
+    func start() {
+        guard !Self.isTesting else { return }
+        downloads.restore()
+        setup.presentIfNeeded()
+        guard backend == nil, loading == nil else { return }
+        #if DEBUG
+        if let path = UserDefaults.standard.string(forKey: "modelPath") {
+            return addModel(from: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
+        }
+        #endif
+        let last = UserDefaults.standard.string(forKey: "modelKey").flatMap(store.model)
+        if let model = last ?? store.installed.first(where: store.exists) { load(model) }
     }
 
     func chooseModel() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "gguf") ?? .data]
-        panel.message = "Choose a GGUF model file"
+        panel.message = "Choose a model file ending in .gguf"
+        panel.prompt = "Add Model"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        UserDefaults.standard.set(url.path, forKey: "modelPath")
-        load(url)
+        addModel(from: url)
     }
 
-    private func load(_ url: URL) {
+    /// Adds a model from disk to the library and loads it.
+    func addModel(from url: URL) {
+        do {
+            load(try store.add(url))
+        } catch {
+            importProblem = error.localizedDescription
+        }
+    }
+
+    func load(_ model: InstalledModel) {
         stop()
+        closeAlternatives()
         loading?.cancel()
         backend?.shutdown()
         backend = nil
         contextUsed = nil
         contextSize = nil
         tokensPerSecond = nil
-        let name = ModelName.tidy((try? GGUFMetadata.read(from: url))?.name
-            ?? url.deletingPathExtension().lastPathComponent)
+        loadedModel = model
+        UserDefaults.standard.set(model.id, forKey: "modelKey")
+        let name = model.name
+        let url = store.url(of: model)
+        let limit = settings.contextLimit
         modelState = .loading(name)
         loading = Task {
             do {
-                let loaded = try await LlamaBackend.load(modelURL: url)
+                let loaded = try await LlamaBackend.load(modelURL: url, contextLimit: limit)
                 guard !Task.isCancelled else { return loaded.shutdown() }
                 backend = loaded
                 contextSize = loaded.contextSize
                 modelState = .ready(name)
                 countContext()
-            } catch is CancellationError {
             } catch {
+                if Task.isCancelled { return }
                 modelState = .failed(error.localizedDescription)
             }
             loading = nil
+        }
+    }
+
+    func unload() {
+        stop()
+        closeAlternatives()
+        loading?.cancel()
+        loading = nil
+        backend?.shutdown()
+        backend = nil
+        loadedModel = nil
+        contextUsed = nil
+        contextSize = nil
+        tokensPerSecond = nil
+        modelState = .none
+    }
+
+    func delete(_ model: InstalledModel) {
+        if loadedModel?.id == model.id { unload() }
+        do {
+            try store.delete(model)
+        } catch {
+            importProblem = "The model could not be deleted: \(error.localizedDescription)"
+        }
+    }
+
+    /// The model engine sets aside memory for the context when it loads.
+    func contextLimitChanged() {
+        guard let model = loadedModel else { return }
+        let wanted = Estimate.context(limit: settings.contextLimit, modelMaximum: model.traits.contextLength)
+        if wanted != contextSize { load(model) }
+    }
+
+    private func downloadFinished(_ model: InstalledModel) {
+        // The setup guide loads the model the user picked there.
+        if setup.isPresented {
+            if setup.chosenKey == model.id { load(model) }
+        } else if loadedModel == nil {
+            load(model)
         }
     }
 
@@ -199,7 +276,13 @@ final class AppModel {
                             firstToken = Date()
                         }
                     case .finished(let stats):
-                        if stats.tokensPerSecond > 0 { tokensPerSecond = stats.tokensPerSecond }
+                        if stats.tokensPerSecond > 0 {
+                            tokensPerSecond = stats.tokensPerSecond
+                            // A handful of tokens says little about speed.
+                            if stats.generatedTokens >= 16, let id = loadedModel?.id {
+                                store.recordSpeed(stats.tokensPerSecond, for: id)
+                            }
+                        }
                         if produced == 0 {
                             notice = "The model had nothing to add here. Try changing the last words."
                         }
@@ -342,6 +425,12 @@ final class AppModel {
         let view = editor.textView
         view.insertText(text, replacementRange: NSRange(location: 0, length: editor.length))
         view.window?.makeFirstResponder(view)
+    }
+
+    /// Leaves the text box with an opening ready, so one click on Continue writes.
+    func prepareFirstText() {
+        if !editor.text.isEmpty { newText() }
+        useOpening(ExampleOpenings.all[0])
     }
 
     func export(markdown: Bool) {

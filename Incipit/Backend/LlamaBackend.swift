@@ -2,9 +2,6 @@ import Foundation
 
 /// GGUF models, served by `llama-server`. Only `/tokenize` and `/completion` are used.
 final class LlamaBackend: TextBackend, @unchecked Sendable {
-    /// Larger windows cost a lot of memory and add little for continuing text.
-    static let largestContext = 8192
-
     let contextSize: Int
     private let server: LlamaServer
     private let session: URLSession
@@ -17,9 +14,11 @@ final class LlamaBackend: TextBackend, @unchecked Sendable {
         session = URLSession(configuration: configuration)
     }
 
-    static func load(modelURL: URL) async throws -> LlamaBackend {
+    /// - Parameter contextLimit: larger windows cost a lot of memory, so the model's
+    ///   own maximum is used only when it is smaller than this.
+    static func load(modelURL: URL, contextLimit: Int = Estimate.defaultContext) async throws -> LlamaBackend {
         let metadata = try GGUFMetadata.read(from: modelURL)
-        let contextSize = min(metadata.contextLength ?? 2048, largestContext)
+        let contextSize = Estimate.context(limit: contextLimit, modelMaximum: metadata.contextLength ?? 2048)
         let server = try LlamaServer(modelURL: modelURL, contextSize: contextSize)
         do {
             try await server.start()

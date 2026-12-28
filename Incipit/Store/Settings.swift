@@ -77,6 +77,8 @@ final class Settings {
     var stopText: String { didSet { defaults.set(stopText, forKey: "stopText") } }
     var font: EditorFont { didSet { defaults.set(font.rawValue, forKey: "font") } }
     var textSize: Double { didSet { defaults.set(textSize, forKey: "textSize") } }
+    /// Tokens of text a model keeps in view, unless the model allows fewer.
+    var contextLimit: Int { didSet { defaults.set(contextLimit, forKey: "contextLimit") } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -93,6 +95,7 @@ final class Settings {
         stopText = defaults.string(forKey: "stopText") ?? ""
         font = defaults.string(forKey: "font").flatMap(EditorFont.init) ?? .newYork
         textSize = defaults.object(forKey: "textSize") as? Double ?? Self.defaultTextSize
+        contextLimit = defaults.object(forKey: "contextLimit") as? Int ?? Estimate.defaultContext
     }
 
     private func save() {
@@ -141,5 +144,6 @@ final class Settings {
         stopText = ""
         font = .newYork
         textSize = Self.defaultTextSize
+        contextLimit = Estimate.defaultContext
     }
 }

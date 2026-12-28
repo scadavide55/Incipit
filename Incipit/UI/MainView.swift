@@ -3,6 +3,7 @@ import SwiftUI
 struct MainView: View {
     @Bindable var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         NavigationSplitView(columnVisibility: $model.sidebarVisibility) {
@@ -18,7 +19,12 @@ struct MainView: View {
         }
         .navigationTitle("")
         .frame(minWidth: 640, minHeight: 440)
-        .task { model.loadSavedModel() }
+        .task { model.start() }
+        .onChange(of: model.settings.contextLimit) { model.contextLimitChanged() }
+        .sheet(isPresented: Bindable(model.setup).isPresented) {
+            SetupView(model: model)
+        }
+        .importProblemAlert(model)
     }
 
     @ToolbarContentBuilder
@@ -30,6 +36,13 @@ struct MainView: View {
             ToolbarItem { Spacer() }
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            Button {
+                openWindow(id: LibraryView.windowID)
+            } label: {
+                Label("Library", systemImage: "books.vertical")
+            }
+            .help("Get and manage models")
+
             Toggle(isOn: $model.showPreview.animation(reduceMotion ? nil : .spring(duration: 0.3))) {
                 Label("Markdown Preview", systemImage: "eye")
             }

@@ -72,12 +72,14 @@ struct BottomBar: View {
 /// Model name, speed and context use.
 struct StatusLine: View {
     let model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        HStack(spacing: 10) {
         HStack(spacing: 6) {
             switch model.modelState {
             case .none:
-                Button("Choose a model…") { model.chooseModel() }.buttonStyle(.link)
+                Button("Choose a model…") { openWindow(id: LibraryView.windowID) }.buttonStyle(.link)
             case .loading(let name):
                 ProgressView().controlSize(.small)
                 Text("Loading \(name)…")
@@ -87,13 +89,24 @@ struct StatusLine: View {
                     .help("Model, writing speed, and how much of the text the model can see at once (in tokens)")
             case .failed(let message):
                 Text(message).lineLimit(2)
-                Button("Choose another…") { model.chooseModel() }.buttonStyle(.link)
+                Button("Choose another…") { openWindow(id: LibraryView.windowID) }.buttonStyle(.link)
             }
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)
+        if let job = model.downloads.jobs.first(where: \.isActive) {
+            Button {
+                openWindow(id: LibraryView.windowID)
+            } label: {
+                Label("\(job.name) \(Int(job.fraction * 100))%", systemImage: "arrow.down.circle")
+            }
+            .buttonStyle(.link)
+            .font(.caption.monospacedDigit())
+            .help("Downloading. Click to see progress.")
+        }
+    }
         // Leave the middle of the bar to the buttons.
-        .frame(maxWidth: 320, alignment: .leading)
+        .frame(maxWidth: 360, alignment: .leading)
     }
 
     /// One string, so every separator has the same space around it.

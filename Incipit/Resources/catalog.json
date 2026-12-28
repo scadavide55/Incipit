@@ -1,0 +1,1178 @@
+{
+ "models": [
+  {
+   "id": "gpt1-mlx",
+   "group": "classics",
+   "name": "GPT-1",
+   "summary": "The first GPT, from 2018. Writes in lowercase and remembers very little. A piece of history.",
+   "format": "mlx",
+   "repo": "openai-community/openai-gpt",
+   "revision": "1e0d4f3028acbffb47fe933cea64619c5ec1a002",
+   "license": "mit",
+   "enabled": false,
+   "variants": [
+    {
+     "quant": "F32",
+     "files": [
+      {
+       "name": "config.json",
+       "size": 656,
+       "gitSha1": "812e9b1784617ec5b57f89fc2278cf59d4e474c8"
+      },
+      {
+       "name": "generation_config.json",
+       "size": 74,
+       "gitSha1": "ff245ea7c803122ca5a2c8459333017d47c2130d"
+      },
+      {
+       "name": "merges.txt",
+       "size": 458495,
+       "gitSha1": "0023a687b3d4d0b795a5e97cc914bdabb5a253df"
+      },
+      {
+       "name": "model.safetensors",
+       "size": 478736214,
+       "sha256": "25c82cdf1844d2d93e9120b3b628fc6c2b4fcc7801a1297f58465ba67d45deb3"
+      },
+      {
+       "name": "tokenizer.json",
+       "size": 1272610,
+       "gitSha1": "5da717f8ef45efd3b31c686b722c58e3b12195d7"
+      },
+      {
+       "name": "tokenizer_config.json",
+       "size": 25,
+       "gitSha1": "34ddbd64a4cd3f2d9d8a9120d3662d0bf91baead"
+      },
+      {
+       "name": "vocab.json",
+       "size": 815973,
+       "gitSha1": "9dc3f0af5a80956e57dc8d9401e16dfadcade7c2"
+      }
+     ]
+    }
+   ],
+   "parameters": 119680512,
+   "architecture": "openai-gpt",
+   "contextLength": 512,
+   "cacheLayers": 12,
+   "cacheHeads": 12,
+   "keyLength": 64,
+   "valueLength": 64,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "gpt2-small",
+   "group": "classics",
+   "name": "GPT-2 Small",
+   "summary": "The smallest GPT-2. Very fast, and loses the thread quickly.",
+   "format": "gguf",
+   "repo": "rgerganov/gpt-2-gguf",
+   "revision": "4e63309843a3ddc6784ff32db43fd2040506e53f",
+   "license": "mit",
+   "licenseNote": "License of OpenAI's original GPT-2 release; the converted file states none.",
+   "variants": [
+    {
+     "quant": "F16",
+     "files": [
+      {
+       "name": "gpt2-small-f16.gguf",
+       "size": 329664992,
+       "sha256": "dd587f816e3a1cad35ac4a3c18c82ac88e972795fa7011517c7c0a0389c1f4c5"
+      }
+     ]
+    }
+   ],
+   "parameters": 838359040,
+   "architecture": "gpt2",
+   "contextLength": 1024,
+   "cacheLayers": 12,
+   "cacheHeads": 12,
+   "keyLength": 64,
+   "valueLength": 64,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "gpt2-small-mlx",
+   "group": "classics",
+   "name": "GPT-2 Small (MLX)",
+   "summary": "The smallest GPT-2, run with Apple's MLX instead of llama.cpp.",
+   "format": "mlx",
+   "repo": "openai-community/gpt2",
+   "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+   "license": "mit",
+   "enabled": false,
+   "variants": [
+    {
+     "quant": "F32",
+     "files": [
+      {
+       "name": "config.json",
+       "size": 665,
+       "gitSha1": "10c66461e4c109db5a2196bff4bb59be30396ed8"
+      },
+      {
+       "name": "generation_config.json",
+       "size": 124,
+       "gitSha1": "3dc481ecc3b2c47a06ab4e20dba9d7f4b447bdf3"
+      },
+      {
+       "name": "merges.txt",
+       "size": 456318,
+       "gitSha1": "226b0752cac7789c48f0cb3ec53eda48b7be36cc"
+      },
+      {
+       "name": "model.safetensors",
+       "size": 548105171,
+       "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+      },
+      {
+       "name": "tokenizer.json",
+       "size": 1355256,
+       "gitSha1": "4b988bccc9dc5adacd403c00b4704976196548f8"
+      },
+      {
+       "name": "tokenizer_config.json",
+       "size": 26,
+       "gitSha1": "be4d21d94f3b4687e5a54d84bf6ab46ed0f8defd"
+      },
+      {
+       "name": "vocab.json",
+       "size": 1042301,
+       "gitSha1": "1f1d9aaca301414e7f6c9396df506798ff4eb9a6"
+      }
+     ]
+    }
+   ],
+   "parameters": 137022720,
+   "architecture": "gpt2",
+   "contextLength": 1024,
+   "cacheLayers": 12,
+   "cacheHeads": 12,
+   "keyLength": 64,
+   "valueLength": 64,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "gpt2-medium",
+   "group": "classics",
+   "name": "GPT-2 Medium",
+   "summary": "A step up from Small, still very quick.",
+   "format": "gguf",
+   "repo": "mradermacher/gpt2-medium-GGUF",
+   "revision": "3b9897d67a84e967fbcc8d7de3db4c797e386740",
+   "license": "mit",
+   "variants": [
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "gpt2-medium.Q8_0.gguf",
+       "size": 437487744,
+       "sha256": "67a3af2b5e93e9002f1cceedb5e70c816deee3a77e23850b8d11f0a718b632f8"
+      }
+     ]
+    }
+   ],
+   "parameters": 406286336,
+   "architecture": "gpt2",
+   "contextLength": 1024,
+   "cacheLayers": 24,
+   "cacheHeads": 16,
+   "keyLength": 64,
+   "valueLength": 64,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "gpt2-large",
+   "group": "classics",
+   "name": "GPT-2 Large",
+   "summary": "Holds a paragraph together most of the time.",
+   "format": "gguf",
+   "repo": "Alcoft/gpt2-large-GGUF",
+   "revision": "f822276bd0df9020af444630e826fdcd532333aa",
+   "license": "mit",
+   "variants": [
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "gpt2-large_Q8_0.gguf",
+       "size": 898165376,
+       "sha256": "c66cb0702411dd04404a3e729b9bedced569887776c17a5981cf69b09d4423e7"
+      }
+     ]
+    }
+   ],
+   "parameters": 838359040,
+   "architecture": "gpt2",
+   "contextLength": 1024,
+   "cacheLayers": 36,
+   "cacheHeads": 20,
+   "keyLength": 64,
+   "valueLength": 64,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "gpt2-xl",
+   "group": "classics",
+   "name": "GPT-2 XL",
+   "summary": "The largest GPT-2, famous for its odd, vivid stories. A good first choice.",
+   "format": "gguf",
+   "repo": "ddh0/GPT-2-XL-GGUF",
+   "revision": "403fb721a0f2eb85062562331c3a862a8bddb498",
+   "license": "mit",
+   "recommended": true,
+   "variants": [
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "GPT-2-XL-q8_0.gguf",
+       "size": 1749953344,
+       "sha256": "3787235e7a6918f321fb9f3892e2015124f4d6691d4a0c6c1113b9933e6fe4f4"
+      }
+     ]
+    }
+   ],
+   "parameters": 1638022400,
+   "architecture": "gpt2",
+   "contextLength": 1024,
+   "cacheLayers": 48,
+   "cacheHeads": 25,
+   "keyLength": 64,
+   "valueLength": 64,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "pythia-1.4b",
+   "group": "classics",
+   "name": "Pythia 1.4B",
+   "summary": "A research model trained on a documented collection of texts.",
+   "format": "gguf",
+   "repo": "mradermacher/pythia-1.4b-GGUF",
+   "revision": "24c447e001d1db62d2af39a31084b71de854b24d",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "pythia-1.4b.Q8_0.gguf",
+       "size": 1506738080,
+       "sha256": "faec2862cd322e74959ba9e20a0134a350e314f057a2152dde1fb12aa7588a53"
+      }
+     ]
+    },
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "pythia-1.4b.Q4_K_M.gguf",
+       "size": 915949472,
+       "sha256": "ad26d0f61a3fe2ad33abfc0ae115b4178baaed03bde4fa70c7a74c46e98e9d60"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "pythia-1.4b.Q5_K_M.gguf",
+       "size": 1057015712,
+       "sha256": "f63bce498948e85aa5c48bd2cd2fb41521af2701b46f3e5cb14801e9fc1bedaf"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "pythia-1.4b.Q6_K.gguf",
+       "size": 1164283808,
+       "sha256": "9b4dc7c1789d9ef92b90911ff94c24155683bcd585b5871b9841447f8d3086d1"
+      }
+     ]
+    }
+   ],
+   "parameters": 1414647808,
+   "architecture": "gptneox",
+   "contextLength": 2048,
+   "cacheLayers": 24,
+   "cacheHeads": 16,
+   "keyLength": 128,
+   "valueLength": 128,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "smollm2-135m",
+   "group": "small",
+   "name": "SmolLM2 135M",
+   "summary": "Tiny and instant. Good for seeing how a small model thinks.",
+   "format": "gguf",
+   "repo": "QuantFactory/SmolLM2-135M-GGUF",
+   "revision": "d948db3614be18259a175aafd7689a70f1cb4e2f",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "SmolLM2-135M.Q8_0.gguf",
+       "size": 144810464,
+       "sha256": "b761d9ccdfce67726e41ca2ef30e9dfbcf6a32ca2aaef47df5c049ec362d04cd"
+      }
+     ]
+    },
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "SmolLM2-135M.Q4_K_M.gguf",
+       "size": 105453536,
+       "sha256": "b38d0237afc63fa77f35b9f82f394ac2116e77609514461d6bc51deec02a9c91"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "SmolLM2-135M.Q5_K_M.gguf",
+       "size": 112102880,
+       "sha256": "d7ca55946137aa448010df7c2ddd9f22cb7cb8fd04807f5e2dc17293572c84db"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "SmolLM2-135M.Q6_K.gguf",
+       "size": 138382304,
+       "sha256": "72bf9cf9d0ea616f800e02461ca42b257def6afff22807fe6ec405ea3dae1db8"
+      }
+     ]
+    }
+   ],
+   "parameters": 134515008,
+   "architecture": "llama",
+   "contextLength": 8192,
+   "cacheLayers": 30,
+   "cacheHeads": 3,
+   "keyLength": 64,
+   "valueLength": 64,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "smollm2-360m",
+   "group": "small",
+   "name": "SmolLM2 360M",
+   "summary": "Small and very fast, with surprisingly tidy sentences.",
+   "format": "gguf",
+   "repo": "QuantFactory/SmolLM2-360M-GGUF",
+   "revision": "38cd16bc62ab1b1f0d320be8b518ac2fd80faa88",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "SmolLM2-360M.Q8_0.gguf",
+       "size": 386404352,
+       "sha256": "0a325a47c807debd1cb9c3f5c7f4c8d7a7689f3199cb56cee1104e3a39df1753"
+      }
+     ]
+    },
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "SmolLM2-360M.Q4_K_M.gguf",
+       "size": 270589952,
+       "sha256": "be3035f2b21abe1038dbb1b9212791353715020bbc71265bde00da129ec320e6"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "SmolLM2-360M.Q5_K_M.gguf",
+       "size": 289943552,
+       "sha256": "0ab0adf5847e6b8e55c8aedef994e867ca05cd7e4245c0d43501de93b27049a5"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "SmolLM2-360M.Q6_K.gguf",
+       "size": 367357952,
+       "sha256": "861c453bd57d695b09a30063e6b916f8a6f077bc55cc307b8e6a75c6768979cc"
+      }
+     ]
+    }
+   ],
+   "parameters": 361821120,
+   "architecture": "llama",
+   "contextLength": 8192,
+   "cacheLayers": 32,
+   "cacheHeads": 5,
+   "keyLength": 64,
+   "valueLength": 64,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "qwen3-0.6b",
+   "group": "small",
+   "name": "Qwen3 0.6B",
+   "summary": "A compact recent model that knows many languages.",
+   "format": "gguf",
+   "repo": "mradermacher/Qwen3-0.6B-Base-GGUF",
+   "revision": "b8b11a6dbbb14c739e25018f3f77abac860c28f4",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "Qwen3-0.6B-Base.Q8_0.gguf",
+       "size": 639447232,
+       "sha256": "4b088f1793f6cba9f0c2f77ab835ef6734f205c2159168698c6e1a51b7df168a"
+      }
+     ]
+    },
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "Qwen3-0.6B-Base.Q4_K_M.gguf",
+       "size": 396704960,
+       "sha256": "1c728e4fe4abb28cde33b59cd66396e62b2ef755f53db44cdb54e9655b863782"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "Qwen3-0.6B-Base.Q5_K_M.gguf",
+       "size": 444415168,
+       "sha256": "7f4c79b95ad67509ed69ea88ba1e51b6551c822beacc517094be4dc7108cd207"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "Qwen3-0.6B-Base.Q6_K.gguf",
+       "size": 495107264,
+       "sha256": "b1979947222d24a6a4d6a2c77ea97ddc1257b69e64f940c9d3b59f322d0a47dc"
+      }
+     ]
+    }
+   ],
+   "parameters": 596049920,
+   "architecture": "qwen3",
+   "contextLength": 32768,
+   "cacheLayers": 28,
+   "cacheHeads": 8,
+   "keyLength": 128,
+   "valueLength": 128,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "smollm2-1.7b",
+   "group": "small",
+   "name": "SmolLM2 1.7B",
+   "summary": "A modern small model. Clear English, more sensible than GPT-2.",
+   "format": "gguf",
+   "repo": "Wusul/SmolLM2-1.7B-Q8_0-GGUF",
+   "revision": "4231a07be52b34ea43eb233c901087fc793e73c8",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "smollm2-1.7b-q8_0.gguf",
+       "size": 1820414048,
+       "sha256": "cadb49afeecb512a0690530a0fd4ba9ee932608edc90b706ea18cfc95af3abba"
+      }
+     ]
+    }
+   ],
+   "parameters": 1711376384,
+   "architecture": "llama",
+   "contextLength": 8192,
+   "cacheLayers": 24,
+   "cacheHeads": 32,
+   "keyLength": 64,
+   "valueLength": 64,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "qwen3.5-2b",
+   "group": "small",
+   "name": "Qwen3.5 2B",
+   "summary": "Recent, multilingual and able to read very long texts.",
+   "format": "gguf",
+   "repo": "mradermacher/Qwen3.5-2B-Base-GGUF",
+   "revision": "85875686059c8887714b9cfbe4f091efc5484a2d",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "Qwen3.5-2B-Base.Q8_0.gguf",
+       "size": 2012012672,
+       "sha256": "deeec7bbc13cb9d11b34452dab1c2efe4c3b40537a075ddfe6b19fcd7432e870"
+      }
+     ]
+    },
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "Qwen3.5-2B-Base.Q4_K_M.gguf",
+       "size": 1274396800,
+       "sha256": "1c42c644e4018f02ddf736e08426aa4597ba76f9de2aa649ef4cd669231743d3"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "Qwen3.5-2B-Base.Q5_K_M.gguf",
+       "size": 1411121280,
+       "sha256": "7a95fba4b4ebe3573b07aabab110eafb5a4f3fd78a8a9889f00fcf81ff2bed68"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "Qwen3.5-2B-Base.Q6_K.gguf",
+       "size": 1556391040,
+       "sha256": "00d23f045e9bba59747b58573dc1c3b035dc2c3c266c6d06a18e405aa2421524"
+      }
+     ]
+    }
+   ],
+   "parameters": 1881825088,
+   "architecture": "qwen35",
+   "contextLength": 262144,
+   "cacheLayers": 6,
+   "cacheHeads": 2,
+   "keyLength": 256,
+   "valueLength": 256,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "smollm3-3b",
+   "group": "medium",
+   "name": "SmolLM3 3B",
+   "summary": "Good all-round writing in a few European languages.",
+   "format": "gguf",
+   "repo": "mradermacher/SmolLM3-3B-Base-GGUF",
+   "revision": "f164d390684f654824a1ab12b860d6b4ba6cbbad",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "SmolLM3-3B-Base.Q4_K_M.gguf",
+       "size": 1915300416,
+       "sha256": "f1300cc5c92f0897ccbcf91a0717d418b8e7f4b6e5074b8b2d5c867829ef4351"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "SmolLM3-3B-Base.Q5_K_M.gguf",
+       "size": 2213751360,
+       "sha256": "3629dcd0ecfe5130d4c6cd4fd89eb3beabc60aec1c4698240f912acc1931f8ea"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "SmolLM3-3B-Base.Q6_K.gguf",
+       "size": 2530855488,
+       "sha256": "96b5805d3a9d31fafff839f6bb7051098b7b5e3c3ab4aa3b8cb9de9df03409ed"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "SmolLM3-3B-Base.Q8_0.gguf",
+       "size": 3275569728,
+       "sha256": "549727070751a9abf6e4d06ea358a53f98f297fd2c7d20c3a44051f49f26b0d6"
+      }
+     ]
+    }
+   ],
+   "parameters": 3075098624,
+   "architecture": "smollm3",
+   "contextLength": 65536,
+   "cacheLayers": 36,
+   "cacheHeads": 4,
+   "keyLength": 128,
+   "valueLength": 128,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "gemma3-4b",
+   "group": "medium",
+   "name": "Gemma 3 4B",
+   "summary": "Google's small model. Fluent prose in many languages.",
+   "format": "gguf",
+   "repo": "mradermacher/gemma-3-4b-pt-GGUF",
+   "revision": "862382381ff7ba9fceca296a34a851ccc678f49d",
+   "license": "gemma",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "gemma-3-4b-pt.Q4_K_M.gguf",
+       "size": 2489756480,
+       "sha256": "a8d4343145ebd068ebebc31ddd46ff7da92a073ee3e08e69631dacf2183a470f"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "gemma-3-4b-pt.Q5_K_M.gguf",
+       "size": 2829560640,
+       "sha256": "6a871e1cdb851b33cb45d0e1295f5bde687968d2cff411f740252656fa6f926f"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "gemma-3-4b-pt.Q6_K.gguf",
+       "size": 3190602560,
+       "sha256": "5b1b170b177038cb1808ed9f71261ac59928d6a94b01c7cfafa2c9ce88bf2723"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "gemma-3-4b-pt.Q8_0.gguf",
+       "size": 4130224960,
+       "sha256": "be16483c2745d95d200038917a15c26952f0560bc7b8f06aae1610fb358d30f5"
+      }
+     ]
+    }
+   ],
+   "parameters": 3880099328,
+   "architecture": "gemma3",
+   "contextLength": 131072,
+   "cacheLayers": 34,
+   "cacheHeads": 4,
+   "keyLength": 256,
+   "valueLength": 256,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "qwen3.5-4b",
+   "group": "medium",
+   "name": "Qwen3.5 4B",
+   "summary": "Strong for its size, with a long memory.",
+   "format": "gguf",
+   "repo": "mradermacher/Qwen3.5-4B-Base-GGUF",
+   "revision": "4fb54fe7d3a51951fddba9fab026259f83d577fc",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "Qwen3.5-4B-Base.Q4_K_M.gguf",
+       "size": 2708804608,
+       "sha256": "1be1aecf1a4df0bffa3d48e53df111714a6632b9d835115af996d7b95185eb29"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "Qwen3.5-4B-Base.Q5_K_M.gguf",
+       "size": 3074987008,
+       "sha256": "f3da1af8ec9e7c40f57a29a3c43a061443deb23697bf703d2c60c7ec69ea81d8"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "Qwen3.5-4B-Base.Q6_K.gguf",
+       "size": 3464055808,
+       "sha256": "c7f3ad4d46b2e4cbac22861d85fbf99a5abf2289b4f33448b92eb622ad6ae414"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "Qwen3.5-4B-Base.Q8_0.gguf",
+       "size": 4482403328,
+       "sha256": "2a5266475777daf23e21991592a006f6dbc0be4620ac6a12d7d57240b0027711"
+      }
+     ]
+    }
+   ],
+   "parameters": 4205751296,
+   "architecture": "qwen35",
+   "contextLength": 262144,
+   "cacheLayers": 8,
+   "cacheHeads": 4,
+   "keyLength": 256,
+   "valueLength": 256,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "mistral-7b",
+   "group": "medium",
+   "name": "Mistral 7B",
+   "summary": "A well-loved base model with a natural writing voice.",
+   "format": "gguf",
+   "repo": "TheBloke/Mistral-7B-v0.1-GGUF",
+   "revision": "d4ae605152c8de0d6570cf624c083fa57dd0d551",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "mistral-7b-v0.1.Q4_K_M.gguf",
+       "size": 4368438912,
+       "sha256": "ce6253d2e91adea0c35924b38411b0434fa18fcb90c52980ce68187dbcbbe40c"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "mistral-7b-v0.1.Q5_K_M.gguf",
+       "size": 5131409024,
+       "sha256": "c5c031e85241da06879c751f20603319b88db03e35051ac30fe4089821cdfbc1"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "mistral-7b-v0.1.Q6_K.gguf",
+       "size": 5942064768,
+       "sha256": "c43e6af0e52d5e8d6f77201026501a06b9dcac4a621e5206240db71afa7bb80e"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "mistral-7b-v0.1.Q8_0.gguf",
+       "size": 7695857280,
+       "sha256": "b342a437813a742535e78c0251ced535f21cac9adabad7b467bdc11b9d5a77fd"
+      }
+     ]
+    }
+   ],
+   "parameters": 7241732096,
+   "architecture": "llama",
+   "contextLength": 32768,
+   "cacheLayers": 32,
+   "cacheHeads": 8,
+   "keyLength": 128,
+   "valueLength": 128,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "qwen3-8b",
+   "group": "medium",
+   "name": "Qwen3 8B",
+   "summary": "Capable and knowledgeable.",
+   "format": "gguf",
+   "repo": "mradermacher/Qwen3-8B-Base-GGUF",
+   "revision": "11c0eaa7581c2cedab123814f676ff44da1bc7b0",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "Qwen3-8B-Base.Q4_K_M.gguf",
+       "size": 5027783936,
+       "sha256": "5ff977770694e6792210e48575461859f0fe99f8e349cdefba0a8f670b5d02c7"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "Qwen3-8B-Base.Q5_K_M.gguf",
+       "size": 5851112704,
+       "sha256": "771174d5463f81f77934e67d68faa30a4deca7ff85b45e2d61e00819014fbe0b"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "Qwen3-8B-Base.Q6_K.gguf",
+       "size": 6725899520,
+       "sha256": "cfbeb49719ab5008a5fc86020a3b46689c3e6f910f5117b477e023e00e5d809e"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "Qwen3-8B-Base.Q8_0.gguf",
+       "size": 8709518592,
+       "sha256": "2b28cadaea98be2506e289e786b531bc0d7a8acf6026bab67eca78a5da2e8456"
+      }
+     ]
+    }
+   ],
+   "parameters": 8190735360,
+   "architecture": "qwen3",
+   "contextLength": 32768,
+   "cacheLayers": 36,
+   "cacheHeads": 8,
+   "keyLength": 128,
+   "valueLength": 128,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "qwen3.5-9b",
+   "group": "medium",
+   "name": "Qwen3.5 9B",
+   "summary": "The most capable model in this group.",
+   "format": "gguf",
+   "repo": "mradermacher/Qwen3.5-9B-Base-GGUF",
+   "revision": "a750a7d23db1f1f0915476039b5fc71ce85d85eb",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "Qwen3.5-9B-Base.Q4_K_M.gguf",
+       "size": 5629109312,
+       "sha256": "4171d5fec62a373744ca4f01ec9e2378c092a65f480c039e9c679d910351fda2"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "Qwen3.5-9B-Base.Q5_K_M.gguf",
+       "size": 6467970112,
+       "sha256": "059cf911cbf51a486084b8649965efddd823deb0073e61d3fc14cc89f1eab957"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "Qwen3.5-9B-Base.Q6_K.gguf",
+       "size": 7359259712,
+       "sha256": "99796bdc00b7240759fa3d705d5101276451d3bb94a4af28a181f054bf3f0d9d"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "Qwen3.5-9B-Base.Q8_0.gguf",
+       "size": 9527501888,
+       "sha256": "ab09888213f2c7fc9fac39cb4ed35a220c38a3eb8d4519d5ffb0ffbff478d697"
+      }
+     ]
+    }
+   ],
+   "parameters": 8953803264,
+   "architecture": "qwen35",
+   "contextLength": 262144,
+   "cacheLayers": 8,
+   "cacheHeads": 4,
+   "keyLength": 256,
+   "valueLength": 256,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "mistral-nemo-12b",
+   "group": "large",
+   "name": "Mistral Nemo 12B",
+   "summary": "Rich, expressive writing. Popular for stories.",
+   "format": "gguf",
+   "repo": "QuantFactory/Mistral-Nemo-Base-2407-GGUF",
+   "revision": "cc6e769040e1c427cfbec0060bf295235a39da5f",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "Mistral-Nemo-Base-2407.Q4_K_M.gguf",
+       "size": 7477203424,
+       "sha256": "df47438817c5df38a51ba3428860bf62577c7440f6f0865ab13b2d7463679d78"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "Mistral-Nemo-Base-2407.Q5_K_M.gguf",
+       "size": 8727630304,
+       "sha256": "eec43bd3424bbfb8f3d58603b9eb76cd3940caca277c859e35cb1b95c4e98172"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "Mistral-Nemo-Base-2407.Q6_K.gguf",
+       "size": 10056208864,
+       "sha256": "84d80be156738631e2c174454695122055904c8a39cbe44ac836e5b5ccb42ac5"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "Mistral-Nemo-Base-2407.Q8_0.gguf",
+       "size": 13022368224,
+       "sha256": "32a899ab78adc1c31ca946e2c1d9660dc00cfbc4ba59968dd8554f49984a8599"
+      }
+     ]
+    }
+   ],
+   "parameters": 12247782400,
+   "architecture": "llama",
+   "contextLength": 1024000,
+   "cacheLayers": 40,
+   "cacheHeads": 8,
+   "keyLength": 128,
+   "valueLength": 128,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "mistral-small-24b",
+   "group": "large",
+   "name": "Mistral Small 24B",
+   "summary": "A large model for Macs with plenty of memory.",
+   "format": "gguf",
+   "repo": "mradermacher/Mistral-Small-24B-Base-2501-GGUF",
+   "revision": "72e93dcb2fbc30344d93001224220dba5d899b01",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "Mistral-Small-24B-Base-2501.Q4_K_M.gguf",
+       "size": 14333908096,
+       "sha256": "451cc908c6c72bf0308118a6fb82371a5d7a04a0784a402c10542487bd8ef031"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "Mistral-Small-24B-Base-2501.Q5_K_M.gguf",
+       "size": 16763982976,
+       "sha256": "93606e85dd944124ec38debaf06e20c180f738adf5a095f891852999b6a3f17b"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "Mistral-Small-24B-Base-2501.Q6_K.gguf",
+       "size": 19345937536,
+       "sha256": "fb24badc6185ecf4a2c0a1f7aa9579e3630e5a88ef9c2831f05a0e0e52ed4e81"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "Mistral-Small-24B-Base-2501.Q8_0.gguf",
+       "size": 25054778496,
+       "sha256": "93d75f8e87692f9bf3e9db10125c63879123388dde48f42e0c94a4ec37b4f244"
+      }
+     ]
+    }
+   ],
+   "parameters": 23572403200,
+   "architecture": "llama",
+   "contextLength": 32768,
+   "cacheLayers": 40,
+   "cacheHeads": 8,
+   "keyLength": 128,
+   "valueLength": 128,
+   "activeFraction": 1.0
+  },
+  {
+   "id": "qwen3-30b-a3b",
+   "group": "large",
+   "name": "Qwen3 30B A3B",
+   "summary": "Large, but uses only part of itself for each word, so it stays fast.",
+   "format": "gguf",
+   "repo": "mradermacher/Qwen3-30B-A3B-Base-GGUF",
+   "revision": "c8063198732762d149f728f1e05021eeb3df95d1",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "Qwen3-30B-A3B-Base.Q4_K_M.gguf",
+       "size": 18556686336,
+       "sha256": "9f993bc986dfe1fc93e7064fd4b6aba4dd45a57a0f881a9b3b28e254ca150228"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "Qwen3-30B-A3B-Base.Q5_K_M.gguf",
+       "size": 21725581312,
+       "sha256": "89b49e75d9cf1e9dbdd2300fa2005043635e36b0b20006a3359fe75952212c34"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "Qwen3-30B-A3B-Base.Q6_K.gguf",
+       "size": 25092532224,
+       "sha256": "c8c4786390f25863d118a11ff8b7d41e16da5cd2c0b248dc273088a3346ad610"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "Qwen3-30B-A3B-Base.Q8_0.gguf",
+       "size": 32483932160,
+       "sha256": "e02f83eb4025a05eb8b6a80f05844aa0963785eec32b7573ec5cb90521b7454a"
+      }
+     ]
+    }
+   ],
+   "parameters": 30532122624,
+   "architecture": "qwen3moe",
+   "contextLength": 32768,
+   "cacheLayers": 48,
+   "cacheHeads": 4,
+   "keyLength": 128,
+   "valueLength": 128,
+   "activeFraction": 0.1098
+  },
+  {
+   "id": "qwen3.5-35b-a3b",
+   "group": "large",
+   "name": "Qwen3.5 35B A3B",
+   "summary": "The most capable here. Needs a Mac with plenty of memory.",
+   "format": "gguf",
+   "repo": "mradermacher/Qwen3.5-35B-A3B-Base-GGUF",
+   "revision": "2ca4be8f6bb987ed7c620e29c8816d1e98900d6e",
+   "license": "apache-2.0",
+   "variants": [
+    {
+     "quant": "Q4_K_M",
+     "files": [
+      {
+       "name": "Qwen3.5-35B-A3B-Base.Q4_K_M.gguf",
+       "size": 21169117568,
+       "sha256": "f78c6944c8413772f48058de9113a15388fb1a5890d0a8a201d4434525987331"
+      }
+     ]
+    },
+    {
+     "quant": "Q5_K_M",
+     "files": [
+      {
+       "name": "Qwen3.5-35B-A3B-Base.Q5_K_M.gguf",
+       "size": 24764782976,
+       "sha256": "2f3fc3ea40fb0f76360a41844d3425153c1726dd02e3716833647b8087880fc0"
+      }
+     ]
+    },
+    {
+     "quant": "Q6_K",
+     "files": [
+      {
+       "name": "Qwen3.5-35B-A3B-Base.Q6_K.gguf",
+       "size": 28514152832,
+       "sha256": "2caedeee1b4eea5da861b3bfda0b71117d6b68c020326438fd764f56ee117a99"
+      }
+     ]
+    },
+    {
+     "quant": "Q8_0",
+     "files": [
+      {
+       "name": "Qwen3.5-35B-A3B-Base.Q8_0.gguf",
+       "size": 36903139712,
+       "sha256": "58e93bec698576ca15e0cdb1d509b7e72348745365373c395a57683fc2bc4eab"
+      }
+     ]
+    }
+   ],
+   "parameters": 34660610688,
+   "architecture": "qwen35moe",
+   "contextLength": 262144,
+   "cacheLayers": 10,
+   "cacheHeads": 2,
+   "keyLength": 256,
+   "valueLength": 256,
+   "activeFraction": 0.0997
+  }
+ ]
+}

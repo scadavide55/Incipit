@@ -2,12 +2,13 @@ import SwiftUI
 
 struct AppCommands: Commands {
     @Bindable var model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Text") { model.newText() }
                 .keyboardShortcut("n")
-            Button("Open Model File…") { model.chooseModel() }
+            Button("Add Model from Disk…") { model.chooseModel() }
                 .keyboardShortcut("o")
         }
         CommandGroup(replacing: .saveItem) {
@@ -23,6 +24,12 @@ struct AppCommands: Commands {
                 .keyboardShortcut("p", modifiers: [.command, .shift])
             Toggle("Settings Inspector", isOn: $model.showInspector)
                 .keyboardShortcut("i", modifiers: [.command, .option])
+        }
+        CommandGroup(replacing: .help) {
+            Button("Setup Guide") {
+                openWindow(id: "main")
+                model.setup.present()
+            }
         }
         CommandMenu("Writing") {
             Button("Continue") {
